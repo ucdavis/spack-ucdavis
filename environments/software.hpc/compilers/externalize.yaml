@@ -1,0 +1,16 @@
+# Site attributes that `spack externalize` cannot derive from the environment. Each overlay
+# is merged into the generated external of every root matching its spec; see
+# extensions/spack-externalize/README.md.
+externalize:
+  overlays:
+  # nvcc rejects host compilers newer than the ones a CUDA release was validated with.
+  - match: gcc
+    extra_attributes:
+      environment:
+        set:
+          CUDAFLAGS: --allow-unsupported-compiler
+  # LLVM 16 to 19 install the Fortran driver as flang-new only; the package reports bin/flang.
+  - match: llvm@16:19
+    extra_attributes:
+      compilers:
+        fortran: bin/flang-new
