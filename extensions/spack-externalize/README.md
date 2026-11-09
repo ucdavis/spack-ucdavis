@@ -1,0 +1,177 @@
+# spack-externalize
+
+A Spack [custom extension](https://spack.readthedocs.io/en/latest/extensions.html) that adds
+`spack externalize`: write every root of an environment as an **external package** whose prefix
+is the root's projected path in the environment's view.
+
+It exists for chained deployments (`compilers` → `core` → `main`): a later environment consumes
+the roots of an earlier one as externals, and this command generates that hand-off instead of
+keeping it by hand.
+
+## Usage
+
+```console
+$ spack -e env/core externalize -o env/core/externalized.yaml
+==> Wrote 43 externals from 13 packages to env/core/externalized.yaml
+```
+
+| Option | Effect |
+|---|---|
+| `-o FILE` | Write to `FILE` (atomically). Without it the YAML goes to standard output. |
+| `--view NAME` | View whose projections give the prefixes. Default: `default`. |
+| `--prefix-map OLD=NEW` | Replace the leading directory `OLD` of every prefix and compiler path with `NEW`. Repeatable, longest `OLD` first. Use it to publish a stable name, for example `--prefix-map /cvmfs/hpc.ucdavis.edu/sw/spack-blue=/cvmfs/hpc.ucdavis.edu/sw/spack-prod`. |
+| `--deps all\|roots\|none` | Which dependencies to record, see below. Default: `all`. |
+| `--overlay FILE` | Overlay file to use instead of `externalize.yaml` in the environment directory. |
+| `--buildable` | Do not write `buildable: false`. By default every exported package is marked not buildable, so a consumer uses these builds and never rebuilds the package. |
+| `--allow-missing` | Skip roots that are not installed or that the view deselects, instead of failing. |
+| `--no-validate` | Skip the checks described under [Validation](#validation). |
+
+The consumer includes the file like any other configuration file:
+
+```yaml
+spack:
+  include:
+  - ../core/externalized.yaml
+```
+
+## What is generated
+
+One entry per root, unique by hash. Roots that are externals themselves are skipped.
+
+```yaml
+packages:
+  openmpi:
+    externals:
+    - spec: openmpi@=5.0.10+atomics+cuda~debug... fabrics:=ucx schedulers:=slurm arch=linux-ubuntu22.04-x86_64_v3
+      prefix: /cvmfs/.../env/core/view/linux-x86_64_v3/nvhpc-25.9/openmpi-5.0.10
+      id: openmpi-5.0.10-vhze5yu
+      dependencies:
+      - id: cuda-13.0.2-v335jfs          # another root of the same environment
+        deptypes:
+        - build
+        - link
+        - run
+      - spec: nvhpc@=25.9                # an external that is already in the configuration
+        deptypes:
+        - build
+        virtuals: c,cxx,fortran
+    buildable: false
+```
+
+- **`spec`**: name, exact version, every variant, compiler flags and the full architecture.
+  `patches` and `dev_path` are left out. The command checks that the root satisfies the string
+  it wrote.
+- **`prefix`**: the view projection of the root, after `--prefix-map`.
+- **`id`**: `<name>-<version>-<hash:7>`. Spack does not hash the id.
+- **`dependencies`**: the *direct* dependencies of the root that a consumer can resolve, with the
+  dependency types and virtuals of the real edge:
+  - another exported root is referenced by the `id` of its entry;
+  - a dependency that is already an external (a compiler, `openssl`, `glibc`, ...) is looked up in
+    the packages configuration by name, prefix and version, and referenced by that entry's `id`,
+    or by `name@=version` when the entry has none;
+  - anything else is private to the installation and is not recorded.
+
+  The compiler edge is what lets a consumer tell `openmpi %gcc` from `openmpi %nvhpc`.
+- **`extra_attributes.compilers`**: for compiler packages, the `c`/`cxx`/`fortran` executables
+  re-rooted at the view prefix. An executable that is missing from the installation is left out
+  and reported, unless an overlay supplies it.
+
+Packages are sorted by name and entries by version, then prefix, so regenerating an unchanged
+environment gives an identical file.
+
+## Overlays
+
+Attributes that cannot be derived from the environment go in `externalize.yaml` next to
+`spack.yaml` (or in the file given with `--overlay`):
+
+```yaml
+externalize:
+  overlays:
+  - match: gcc
+    extra_attributes:
+      environment:
+        set:
+          CUDAFLAGS: --allow-unsupported-compiler
+  - match: llvm@16:19
+    extra_attributes:
+      compilers:
+        fortran: bin/flang-new
+```
+
+Every overlay whose `match` spec a root satisfies is deep-merged into that root's
+`extra_attributes`, in file order. Relative paths under `compilers` are resolved against the
+root's prefix in the view. An overlay that matches no root produces a warning.
+
+## Validation
+
+Unless `--no-validate` is given, nothing is written before these checks pass:
+
+1. the output satisfies Spack's `packages.yaml` schema;
+2. the output, merged in memory into the current packages configuration, is parsed by Spack's
+   own `ExternalSpecsParser`, and every entry comes back with all its dependencies attached.
+
+Entries of the current configuration that have the prefix or id of a generated entry are
+ignored during the check: they are an older copy of the same file, included by the environment.
+
+The check runs in the configuration of the *producing* environment. A consumer must include the
+same external definitions the producer saw (for `core`, the compilers' externals), otherwise
+Spack reports a dependency it cannot resolve. If two existing externals of one package have the
+same version, give each of them an `id:` so that they can be referenced without ambiguity.
+
+## How a consumer selects among externals
+
+Checked on Spack 1.2.2 with `core`'s three `openmpi@5.0.10` externals (gcc, oneapi, nvhpc):
+
+| Request in the consumer | Result |
+|---|---|
+| a dependent built with a toolchain, e.g. `osu-micro-benchmarks %gcc_default ^openmpi@5.0.10` | the `openmpi` external built with the same compiler |
+| the same request against externals **without** dependencies (`--deps none`, or hand-written) | an arbitrary one: the oneapi build was returned for a gcc dependent |
+| `openmpi@5.0.10 %gcc`, `%gcc@13.5.0`, `%oneapi`, `%nvhpc` | the matching external |
+| `openmpi@5.0.10 %c=gcc`, or a toolchain such as `%gcc_default` applied to the external itself | **fails**: "openmpi cannot have a dependency on c" |
+
+The last row is a limit of the solver, not of the generated file: a language-qualified compiler
+request (`%c=...`, which is what toolchains expand to) is not matched against the build edge of
+an external. An environment that lists an externalized package as its own root must therefore
+name the compiler package (`%gcc@13.5.0`) instead of a toolchain. Dependents are not affected.
+
+## Regenerating changes identities
+
+The spec string, the dependencies and the `extra_attributes` of an external are part of its hash.
+Regenerating a file whose content changes gives those externals new identities, and every package
+already built on top of them is rebuilt. Regenerate a file that an installed environment consumes
+only when that rebuild is intended. Installed compilers make this stricter: Spack registers them
+and their dependencies in every solve, so an external inside a compiler's closure keeps its old
+identity until that compiler is rebuilt.
+
+## Tests
+
+```console
+$ spack unit-test --extension=externalize
+```
+
+The suite needs `pytest` importable by the Python that runs Spack, for example installed with
+`pip install --target DIR pytest` and `PYTHONPATH=DIR`. It uses Spack's mock repository.
+
+`tests/conftest.py` does two things that keep the suite away from the deployment, and both are
+required:
+
+- it drops `SPACK_USER_CONFIG_PATH` and `SPACK_SYSTEM_CONFIG_PATH` before Spack's fixtures load.
+  Spack's mock configuration takes its user scope from that variable, and its fixtures write to
+  it; with the variable set by the `spack/blue` module, a test run leaves a mock `config.yaml` in
+  the real user scope, and every later command then looks for the store in a deleted temporary
+  directory;
+- it gives every test an empty temporary store, because the solver adds the compilers installed
+  in the store to each solve.
+
+## Layout
+
+```
+spack-externalize/
+├── externalize/
+│   ├── cmd/externalize.py   # the command: options, orchestration, output
+│   ├── generate.py          # roots -> external entries (specs, prefixes, dependencies, compilers)
+│   ├── overlay.py           # overlay file: parsing and merging
+│   └── validate.py          # schema and ExternalSpecsParser round trip
+├── tests/
+└── pytest.ini
+```
