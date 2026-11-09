@@ -12,3 +12,6 @@ of `builtin` and from-scratch specs. The packages are namespaced under `ucdavis.
 - `config/hpccf/[SITE]`: Site-specific configuration files. `[SITE]` directories
 correspond to cluster names. These are linked to `${SPACK_ROOT}/etc/spack/` when deployed.
 - `bin`: Utility scripts.
+- `extensions`: Spack command extensions, registered through `config:extensions`.
+  `spack-externalize` adds `spack externalize`, which writes the roots of an environment as
+  externals at their view paths (see its README).

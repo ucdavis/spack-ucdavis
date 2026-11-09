@@ -7,6 +7,9 @@ config:
   source_cache: /dev/shm/spack-source/core
   template_dirs:
   - $spack/../spack-ucdavis/templates
+  # Custom commands (spack externalize); see extensions/spack-externalize/README.md
+  extensions:
+  - $spack/../spack-ucdavis/extensions/spack-externalize
   db_lock_timeout: 60
   deprecated: true
   missing_library_policy: warn
