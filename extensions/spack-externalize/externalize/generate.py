@@ -32,9 +32,40 @@ class ExternalizeError(spack.error.SpackError):
 def external_id(spec: spack.spec.Spec) -> str:
     """Identifier of the external entry generated for ``spec``.
 
-    The id is unique per build (it carries the hash) and readable. Spack does not hash it.
+    The form is ``<name>-<version>-<compiler>-<compiler version>-<target>``; a root that has no
+    compiler leaves the compiler part out. The id carries no hash, so a root that is rebuilt
+    with the same version, compiler and target keeps its id. Use ``external_ids`` for a set of
+    roots: it keeps the ids unique.
     """
-    return spec.format("{name}-{version}-{hash:7}")
+    parts = [spec.format("{name}-{version}")]
+    if spec.format("{compiler.name}") != "none":
+        parts.append(spec.format("{compiler.name}-{compiler.version}"))
+    parts.append(spec.format("{architecture.target}"))
+    return "-".join(parts)
+
+
+def external_ids(roots: Iterable[spack.spec.Spec]) -> Dict[str, str]:
+    """Map the hash of each root to the id of its external entry.
+
+    Roots that differ only in variants or dependencies would share an id. Those roots, and only
+    those, get their short hash appended, with a warning.
+    """
+    roots = list(roots)
+    ids = {root.dag_hash(): external_id(root) for root in roots}
+    owners: Dict[str, List[spack.spec.Spec]] = {}
+    for root in roots:
+        owners.setdefault(ids[root.dag_hash()], []).append(root)
+
+    for shared_id, sharing in sorted(owners.items()):
+        if len(sharing) == 1:
+            continue
+        for root in sharing:
+            ids[root.dag_hash()] = f"{shared_id}-{root.dag_hash(7)}"
+        tty.warn(
+            f"externalize: {len(sharing)} roots share the id {shared_id}; "
+            "their ids carry the short hash to stay unique"
+        )
+    return ids
 
 
 def spec_string(spec: spack.spec.Spec) -> str:
@@ -263,7 +294,11 @@ def external_entry(
     ``missing_compilers`` collects the languages whose executable was not found, see
     ``compiler_paths``.
     """
-    entry: Dict[str, Any] = {"spec": spec_string(root), "prefix": prefix, "id": external_id(root)}
+    entry: Dict[str, Any] = {
+        "spec": spec_string(root),
+        "prefix": prefix,
+        "id": exported_ids.get(root.dag_hash()) or external_id(root),
+    }
     compilers = compiler_paths(root, prefix, missing_compilers)
     if compilers:
         entry["extra_attributes"] = {"compilers": compilers}
@@ -292,7 +327,7 @@ def generate_packages(
         raise ExternalizeError(f"unknown dependency mode '{deps_mode}'")
 
     prefixes = projected_prefixes(roots, view, prefix_maps)
-    exported_ids = {root.dag_hash(): external_id(root) for root in roots}
+    exported_ids = external_ids(roots)
 
     by_name: Dict[str, List[Tuple[spack.spec.Spec, Dict[str, Any]]]] = {}
     for root in roots:

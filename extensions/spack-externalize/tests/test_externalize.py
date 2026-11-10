@@ -160,7 +160,40 @@ def test_spec_string_drops_patches(mock_packages, config):
 
 def test_external_id(mock_packages, config):
     spec = spack.concretize.concretize_one("mpich")
-    assert generate.external_id(spec) == f"mpich-{spec.version}-{spec.dag_hash(7)}"
+    compiler = spec.format("{compiler.name}-{compiler.version}")
+    assert compiler != "none-none"
+    assert generate.external_id(spec) == f"mpich-{spec.version}-{compiler}-{spec.target}"
+    assert spec.dag_hash(7) not in generate.external_id(spec)
+
+
+def test_external_id_without_a_compiler():
+    spec = types.SimpleNamespace(
+        format=lambda text: text.replace("{compiler.name}", "none")
+        .replace("{compiler.version}", "none")
+        .replace("{name}", "cuda")
+        .replace("{version}", "13.0.2")
+        .replace("{architecture.target}", "x86_64_v3")
+    )
+    assert generate.external_id(spec) == "cuda-13.0.2-x86_64_v3"
+
+
+def test_external_ids_are_stable_and_unique(mock_packages, config):
+    mpich = spack.concretize.concretize_one("mpich")
+    debug = spack.concretize.concretize_one("mpich+debug")
+    zmpi = spack.concretize.concretize_one("zmpi")
+    assert mpich.dag_hash() != debug.dag_hash()
+
+    # Roots with distinct name, version, compiler or target keep the plain id
+    ids = generate.external_ids([mpich, zmpi])
+    assert ids == {s.dag_hash(): generate.external_id(s) for s in (mpich, zmpi)}
+
+    # Roots that would share an id get the short hash, the others are left alone
+    ids = generate.external_ids([mpich, debug, zmpi])
+    shared = generate.external_id(mpich)
+    assert ids[mpich.dag_hash()] == f"{shared}-{mpich.dag_hash(7)}"
+    assert ids[debug.dag_hash()] == f"{shared}-{debug.dag_hash(7)}"
+    assert ids[zmpi.dag_hash()] == generate.external_id(zmpi)
+    assert len(set(ids.values())) == 3
 
 
 def test_projected_prefixes_detects_collisions(mock_packages, config):
@@ -352,7 +385,8 @@ def test_roots_become_externals_at_their_view_paths(externalize, mpi_env, tmp_pa
         assert data["buildable"] is False
         assert entry["prefix"] == str(tmp_path / "view" / f"{name}-{root.version}")
         assert os.path.isdir(entry["prefix"]), "the prefix must be the linked view directory"
-        assert entry["id"] == f"{name}-{root.version}-{root.dag_hash(7)}"
+        assert entry["id"] == generate.external_id(root)
+        assert root.dag_hash(7) not in entry["id"]
         assert root.satisfies(spack.spec.Spec(entry["spec"]))
         assert list(entry)[:3] == ["spec", "prefix", "id"]
 

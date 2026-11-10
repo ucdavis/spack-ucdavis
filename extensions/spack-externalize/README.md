@@ -62,7 +62,12 @@ packages:
   `patches` and `dev_path` are left out. The command checks that the root satisfies the string
   it wrote.
 - **`prefix`**: the view projection of the root, after `--prefix-map`.
-- **`id`**: `<name>-<version>-<hash:7>`. Spack does not hash the id.
+- **`id`**: `<name>-<version>-<compiler>-<compiler version>-<target>`, for example
+  `openmpi-5.0.10-gcc-13.5.0-x86_64_v3`. A root with no compiler leaves that part out
+  (`cuda-13.0.2-x86_64_v3`). The id has no hash in it, so a root that is rebuilt keeps its id
+  and the file does not change. If two roots would share an id (same name, version, compiler
+  and target, different variants), those roots get their short hash appended and the command
+  prints a warning. Spack does not hash the id.
 - **`dependencies`**: the *direct* dependencies of the root that a consumer can resolve, with the
   dependency types and virtuals of the real edge:
   - another exported root is referenced by the `id` of its entry;
