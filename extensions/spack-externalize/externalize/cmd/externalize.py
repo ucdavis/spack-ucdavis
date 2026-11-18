@@ -10,10 +10,9 @@ from typing import Any, Dict, List
 
 import spack.cmd
 import spack.config
-import spack.externals_config
 import spack.util.spack_yaml as syaml
-from spack.extensions.externalize import generate, overlay, validate
-from spack.llnl.util import tty
+from spack.extensions.externalize import compat, generate, overlay, validate
+from spack.extensions.externalize.compat import tty
 
 description = "write the roots of an environment as external packages at their view paths"
 section = "environments"
@@ -129,9 +128,7 @@ def externalize(parser: argparse.ArgumentParser, args: argparse.Namespace) -> No
         overlay_file = candidate if os.path.isfile(candidate) else ""
     overlays: List[overlay.Overlay] = overlay.load_overlays(overlay_file) if overlay_file else []
 
-    config_packages = spack.externals_config.external_config_with_implicit_externals(
-        spack.config.CONFIG
-    )
+    config_packages = compat.config_packages()
     roots = generate.select_roots(env, view, allow_missing=args.allow_missing)
     if not roots:
         tty.die("the environment has no installed, non-external roots to export")

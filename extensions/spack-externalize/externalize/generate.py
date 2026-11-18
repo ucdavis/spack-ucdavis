@@ -12,7 +12,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import spack.deptypes as dt
 import spack.error
 import spack.spec
-from spack.llnl.util import tty
+
+from .compat import tty
 
 #: Variants that only make sense for a spec Spack builds itself. ``patches`` is printed as
 #: abbreviated hashes and ``dev_path`` points at a source tree, neither describes an external.
@@ -76,12 +77,15 @@ def spec_string(spec: spack.spec.Spec) -> str:
     part of it: they go in the ``dependencies:`` field. The namespace is left out because the
     external parser derives it from the repositories of the consumer.
     """
-    booleans, key_values = spec.variants.partition_keys()
-    parts = [spec.format("{name}{@versions}")]
-    parts.append("".join(str(spec.variants[k]) for k in booleans if k not in DROPPED_VARIANTS))
-    for key in key_values:
-        if key not in DROPPED_VARIANTS:
-            parts.append(" " + str(spec.variants[key]))
+    # Booleans first: an unquoted value would swallow a sigil that follows it
+    booleans, key_values = [], []
+    for name in sorted(spec.variants):
+        if name in DROPPED_VARIANTS:
+            continue
+        text = str(spec.variants[name])
+        (booleans if text[:1] in ("+", "~") else key_values).append(text)
+    parts = [spec.format("{name}{@versions}"), "".join(booleans)]
+    parts.extend(" " + text for text in key_values)
     flags = spec.format("{compiler_flags}").strip()
     if flags:
         parts.append(" " + flags)

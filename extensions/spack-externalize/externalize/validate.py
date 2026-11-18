@@ -7,9 +7,9 @@ from typing import Any, Dict
 
 import spack.config
 import spack.error
-import spack.externals_config
 import spack.schema.packages
 
+from . import compat
 from .generate import ExternalizeError
 
 
@@ -54,9 +54,8 @@ def validate_packages(generated: Dict[str, Any], config_packages: Dict[str, Any]
         raise ExternalizeError(f"the generated externals do not satisfy the packages schema: {e}") from e
 
     merged = merge_into_configuration(generated, config_packages)
-    completion = spack.config.get("concretizer:externals:completion", "default_variants")
     try:
-        parser = spack.externals_config.create_external_parser(merged, completion)
+        parser = compat.external_parser(merged)
     except spack.error.SpackError as e:
         raise ExternalizeError(
             f"Spack cannot parse the generated externals together with the current configuration: {e}\n"

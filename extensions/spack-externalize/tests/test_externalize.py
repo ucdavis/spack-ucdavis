@@ -11,10 +11,9 @@ import pytest
 import spack.concretize
 import spack.config
 import spack.environment as ev
-import spack.externals_config
 import spack.spec
 import spack.util.spack_yaml as syaml
-from spack.extensions.externalize import generate, overlay, validate
+from spack.extensions.externalize import compat, generate, overlay, validate
 from spack.main import SpackCommand, SpackCommandError
 
 EXTENSION_ROOT = str(pathlib.Path(__file__).resolve().parents[1])
@@ -26,7 +25,9 @@ EXTENSION_ROOT = str(pathlib.Path(__file__).resolve().parents[1])
 @pytest.fixture()
 def externalize(mutable_config):
     """The ``spack externalize`` command, with the extension registered in the mock config."""
-    with spack.config.override("config:extensions", [EXTENSION_ROOT]):
+    # Spack 1.3 has the override on the configuration object, Spack 1.2 on the module
+    override = getattr(spack.config, "override", None) or mutable_config.override
+    with override("config:extensions", [EXTENSION_ROOT]):
         yield SpackCommand("externalize")
 
 
@@ -352,7 +353,7 @@ def test_validation_rejects_unresolvable_dependencies(mock_packages, mutable_con
             ]
         }
     }
-    config_packages = spack.externals_config.external_config_with_implicit_externals(spack.config.CONFIG)
+    config_packages = compat.config_packages()
     with pytest.raises(generate.ExternalizeError, match="does-not-exist"):
         validate.validate_packages(generated, config_packages)
 
@@ -421,9 +422,9 @@ def test_output_is_accepted_by_spack_as_external_dag(externalize, mpi_env):
     """The generated file, added to the configuration, gives Spack connected external specs."""
     with mpi_env:
         packages = _packages(externalize())
-    config_packages = spack.externals_config.external_config_with_implicit_externals(spack.config.CONFIG)
+    config_packages = compat.config_packages()
     merged = validate.merge_into_configuration(packages, config_packages)
-    parser = spack.externals_config.create_external_parser(merged, "default_variants")
+    parser = compat.external_parser(merged)
 
     mpileaks = parser.specs_by_external_id[_entry(packages, "mpileaks")["id"]].spec
     assert mpileaks.external and mpileaks.concrete

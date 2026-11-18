@@ -174,9 +174,14 @@ required:
 spack-externalize/
 ├── externalize/
 │   ├── cmd/externalize.py   # the command: options, orchestration, output
+│   ├── compat.py            # Spack internals that differ between Spack 1.2 and 1.3
 │   ├── generate.py          # roots -> external entries (specs, prefixes, dependencies, compilers)
 │   ├── overlay.py           # overlay file: parsing and merging
 │   └── validate.py          # schema and ExternalSpecsParser round trip
 ├── tests/
+├── conftest.py              # registers the pytest plugin Spack 1.3 fixtures need
 └── pytest.ini
 ```
+
+The extension is tested on Spack 1.3.0.dev0 (develop at `d21da622d8`). `compat.py` keeps the
+Spack 1.2 code paths, but they are no longer exercised by a test run.
