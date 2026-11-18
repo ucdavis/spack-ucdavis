@@ -71,9 +71,10 @@ packages:
 - **`dependencies`**: the *direct* dependencies of the root that a consumer can resolve, with the
   dependency types and virtuals of the real edge:
   - another exported root is referenced by the `id` of its entry;
-  - a dependency that is already an external (a compiler, `openssl`, `glibc`, ...) is looked up in
+  - a dependency that is already an external (a compiler, `openssl`, `munge`, ...) is looked up in
     the packages configuration by name, prefix and version, and referenced by that entry's `id`,
     or by `name@=version` when the entry has none;
+  - the libc (`glibc`, `musl`) is never recorded, see [The libc](#the-libc);
   - anything else is private to the installation and is not recorded.
 
   The compiler edge is what lets a consumer tell `openmpi %gcc` from `openmpi %nvhpc`.
@@ -83,6 +84,26 @@ packages:
 
 Packages are sorted by name and entries by version, then prefix, so regenerating an unchanged
 environment gives an identical file.
+
+### The libc
+
+Every compiled package links to the libc, and in the installation that libc is an external
+(`glibc@2.35` at `/usr` on blue). It is not an external of the configuration. Spack derives it
+from the configured compilers and adds it in memory, for the solver only.
+
+A generated entry must not depend on it:
+
+- When Spack looks for compilers, it parses every external of the plain configuration. The libc
+  is not there, so the reference fails with `depends on 'glibc@=2.35', but there is no such
+  external spec in packages.yaml`. This stops every command that needs a compiler. Spack 1.2 did
+  not parse dependencies at that point; Spack 1.3 does (spack/spack#52644).
+- The libc cannot be declared to repair this. Spack needs the compilers to find the libc, and
+  it parses the externals to find the compilers. A libc declared by hand gets Spack's own copy
+  next to it, and the reference is then ambiguous.
+- The solver does not use the edge. It accepts a concrete external with every libc of the host.
+
+Without the edge, an update of the libc of the operating system does not change the hash of the
+exported externals.
 
 ## Overlays
 
@@ -114,6 +135,10 @@ Unless `--no-validate` is given, nothing is written before these checks pass:
 1. the output satisfies Spack's `packages.yaml` schema;
 2. the output, merged in memory into the current packages configuration, is parsed by Spack's
    own `ExternalSpecsParser`, and every entry comes back with all its dependencies attached.
+
+The check uses the configuration as the scopes define it, without the libc externals that Spack
+adds for the solver. This is the configuration Spack parses when it looks for compilers, so it
+is the strictest parse the file has to pass.
 
 Entries of the current configuration that have the prefix or id of a generated entry are
 ignored during the check: they are an older copy of the same file, included by the environment.

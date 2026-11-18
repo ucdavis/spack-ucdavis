@@ -47,6 +47,10 @@ def validate_packages(generated: Dict[str, Any], config_packages: Dict[str, Any]
 
     The content must satisfy the ``packages.yaml`` schema, and every entry must be parsed by
     ``ExternalSpecsParser`` with all its dependencies attached. Returns the number of entries.
+
+    ``config_packages`` must be the configuration without the implicit libc externals (see
+    ``compat.config_packages``). Spack parses that plain configuration when it looks for
+    compilers, so it is the strictest of the parses the generated file has to pass.
     """
     try:
         spack.config.validate({"packages": copy.deepcopy(generated)}, spack.schema.packages.schema)
@@ -59,7 +63,9 @@ def validate_packages(generated: Dict[str, Any], config_packages: Dict[str, Any]
     except spack.error.SpackError as e:
         raise ExternalizeError(
             f"Spack cannot parse the generated externals together with the current configuration: {e}\n"
-            "    If two existing externals of one package have the same version, give each an 'id:'."
+            "    If two existing externals of one package have the same version, give each an 'id:'.\n"
+            "    If an included file depends on a libc (glibc, musl), regenerate that file: "
+            "Spack cannot resolve such a dependency."
         ) from e
 
     count = 0

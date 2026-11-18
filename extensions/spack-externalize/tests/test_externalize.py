@@ -8,9 +8,12 @@ import types
 
 import pytest
 
+import spack.compilers.config
 import spack.concretize
 import spack.config
+import spack.deptypes as dt
 import spack.environment as ev
+import spack.repo
 import spack.spec
 import spack.util.spack_yaml as syaml
 from spack.extensions.externalize import compat, generate, overlay, validate
@@ -240,6 +243,33 @@ def test_find_external_entry_matches_modules():
     assert generate.find_external_entry(dep, config_packages) is None
 
 
+def test_find_external_entry_under_a_virtual_key():
+    config_packages = {
+        "all": {"require": ["target=x86_64"]},
+        "mpi": {"externals": [{"spec": "mpich@3.0.4", "prefix": "/opt/mpich", "id": "site-mpich"}]},
+        "mpich": {"buildable": False},
+    }
+    dep = spack.spec.Spec("mpich@=3.0.4", external_path="/opt/mpich")
+    assert generate.find_external_entry(dep, config_packages)["id"] == "site-mpich"
+
+
+def test_libc_dependency_is_never_recorded(mock_packages, config):
+    # The mock compilers give no libc, so add the edge a real compiler gives every package
+    root = spack.concretize.concretize_one("mpich").copy()
+    libc = spack.spec.Spec("glibc@=2.28", external_path="/usr")
+    root._add_dependency(libc, depflag=dt.LINK, virtuals=("libc",))
+    (compiler,) = root.dependencies(virtuals=("c",))
+    config_packages = compat.config_packages()
+
+    # Declared by the site or not, the libc is left out: Spack adds its own copy of the
+    # external next to a declared one, and a reference to it is then ambiguous
+    declared = {"spec": "glibc@2.28", "prefix": "/usr", "id": "site-libc"}
+    for libc_config in ({}, {"glibc": {"externals": [declared]}}):
+        items = generate.dependency_items(root, {}, {**config_packages, **libc_config})
+        assert [i.get("spec") for i in items] == [f"{compiler.name}@={compiler.version}"]
+        assert not [i for i in items if i.get("id") == "site-libc"]
+
+
 def test_compiler_paths_are_rerooted_and_missing_ones_reported(tmp_path):
     prefix = tmp_path / "install"
     (prefix / "bin").mkdir(parents=True)
@@ -358,6 +388,26 @@ def test_validation_rejects_unresolvable_dependencies(mock_packages, mutable_con
         validate.validate_packages(generated, config_packages)
 
 
+def test_validation_rejects_a_dependency_on_the_implicit_libc(mock_packages, mutable_config):
+    """Spack adds the libc external for the solver only: a reference to it must not pass."""
+    config_packages = compat.config_packages()
+    assert not config_packages.get("glibc", {}).get("externals"), "the libc must stay implicit"
+    generated = {
+        "mpich": {
+            "externals": [
+                {
+                    "spec": "mpich@=3.0.4",
+                    "prefix": "/view/mpich",
+                    "id": "mpich-id",
+                    "dependencies": [{"spec": "glibc@=2.28", "deptypes": ["link"], "virtuals": "libc"}],
+                }
+            ]
+        }
+    }
+    with pytest.raises(generate.ExternalizeError, match="glibc"):
+        validate.validate_packages(generated, config_packages)
+
+
 def test_validation_rejects_schema_violations(mock_packages, mutable_config):
     generated = {"mpich": {"externals": [{"spec": "mpich@=3.0.4", "prefix": ["not", "a", "string"]}]}}
     with pytest.raises(generate.ExternalizeError, match="schema"):
@@ -416,6 +466,17 @@ def test_dependencies_on_roots_and_existing_externals(externalize, mpi_env):
     to_compiler = _dependency(mpich, spec=f"{compiler.name}@={compiler.version}")
     assert to_compiler["deptypes"] == ["build"]
     assert set(to_compiler["virtuals"].split(",")) == {"c", "cxx", "fortran"}
+
+
+def test_output_is_accepted_by_compiler_discovery(externalize, mpi_env, mutable_config):
+    """Spack parses every external of the plain configuration when it looks for compilers."""
+    with mpi_env:
+        packages = _packages(externalize())
+    before = spack.compilers.config.all_compilers_from(mutable_config, repo=spack.repo.PATH)
+    mutable_config.set("packages", packages)
+    assert "mpileaks" in compat.config_packages(), "the output must be in the configuration"
+    after = spack.compilers.config.all_compilers_from(mutable_config, repo=spack.repo.PATH)
+    assert before and sorted(after) == sorted(before)
 
 
 def test_output_is_accepted_by_spack_as_external_dag(externalize, mpi_env):

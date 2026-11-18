@@ -22,6 +22,9 @@ DROPPED_VARIANTS = ("patches", "dev_path")
 #: Language virtual -> attribute of a compiler package holding the executable path
 LANGUAGE_ATTRIBUTES = {"c": "cc", "cxx": "cxx", "fortran": "fortran"}
 
+#: Virtual of the C library. Its provider is an implicit external, see ``dependency_items``
+LIBC_VIRTUAL = "libc"
+
 #: Accepted values for the dependency mode
 DEPS_ALL, DEPS_ROOTS, DEPS_NONE = "all", "roots", "none"
 
@@ -211,15 +214,24 @@ def compiler_paths(
     return result
 
 
+def _external_entries(name: str, config_packages: Dict[str, Any]) -> Iterable[Dict[str, Any]]:
+    """Yield the external entries of ``config_packages``, those under the key ``name`` first."""
+    for key in [name] + sorted(k for k in config_packages if k != name):
+        data = config_packages.get(key)
+        if isinstance(data, dict):
+            yield from data.get("externals") or []
+
+
 def find_external_entry(
     dep: spack.spec.Spec, config_packages: Dict[str, Any]
 ) -> Optional[Dict[str, Any]]:
     """Find the configuration entry an external dependency was created from.
 
     Entries are matched by package name, location (prefix or modules) and version, because
-    several externals of one package can share a prefix such as ``/usr``.
+    several externals of one package can share a prefix such as ``/usr``. The entries of every
+    key are searched: an external can be declared under the name of a virtual it provides.
     """
-    for entry in config_packages.get(dep.name, {}).get("externals", []):
+    for entry in _external_entries(dep.name, config_packages):
         if dep.external_path:
             prefix = entry.get("prefix")
             if not prefix or os.path.normpath(prefix) != os.path.normpath(dep.external_path):
@@ -247,14 +259,25 @@ def dependency_items(
     A dependency that is already an external is referenced by the ``id`` of its configuration
     entry, or by ``name@=version`` when that entry has no id. Other dependencies are private
     to the installation and are not described.
+
+    The libc is never described. It is not in the packages configuration: Spack derives it
+    from the compilers, after it has parsed the externals, so a reference to it cannot be
+    resolved. The solver does not need the edge either, it accepts a concrete external with
+    every libc of the host.
     """
     if mode == DEPS_NONE:
         return []
 
+    edges = root.edges_to_dependencies()
+    libc_hashes = {edge.spec.dag_hash() for edge in edges if LIBC_VIRTUAL in edge.virtuals}
+
     merged: Dict[str, Dict[str, Any]] = {}
-    for edge in root.edges_to_dependencies():
+    for edge in edges:
         dep = edge.spec
         dep_hash = dep.dag_hash()
+        if dep_hash in libc_hashes:
+            tty.debug(f"externalize: {root.name}: the libc {dep.name}@{dep.version} is not recorded")
+            continue
         if dep_hash in exported_ids:
             reference = {"id": exported_ids[dep_hash]}
         elif dep.external and mode == DEPS_ALL:
