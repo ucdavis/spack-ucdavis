@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
 # UC Davis fork of builtin @ v2026.10.0: adds the lua variant (--with-lua) and versions
-# deployed on our clusters that builtin lacks (26-05-4-1, 25-11-1-1, 25-11-0-1, 25-05-0-1,
-# 24-05-5-1).
+# deployed on our clusters that builtin lacks (26-11-0-1, 26-05-6-1, 26-05-4-1, 25-11-1-1,
+# 25-11-0-1, 25-05-0-1, 24-05-5-1).
 
 
 import re
@@ -35,6 +35,8 @@ class Slurm(AutotoolsPackage):
 
     license("GPL-2.0-or-later")
 
+    version("26-11-0-1", sha256="9911aa494aca476d0d7c3b24fca6f5190ee0d2f086f54607c7aaf0e47e73362c")
+    version("26-05-6-1", sha256="a36aa250f506989bb13abec1279026f16af3a423d376453790df4ca7efc42bee")
     version("26-05-4-1", sha256="0e522d39324b7b7da5e8096c678c4af00500ca4c3fe2e6da7e4f8d01f7082ec7")
     version("26-05-1-1", sha256="432362d3ced66476a8edb61b6c06b6f0c0c1b3bbbf40589fae94de0664c803b5")
     version("25-11-6-1", sha256="2e305a5cc051d08ded4d710e349636b6a054da2c371bbce85797744b693ca790")
