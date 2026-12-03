@@ -86,11 +86,6 @@ packages:
   squashfs:
     variants: +gzip +lz4 +lzo +xz +zstd
 
-  tar:
-    require:
-    - spec: '%gcc'
-      message: 'tar: does not build properly with OneAPI'
-
   tbb:
     require:
     - spec: intel-oneapi-tbb
