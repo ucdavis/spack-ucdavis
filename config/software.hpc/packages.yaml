@@ -23,6 +23,73 @@ packages:
     deprecation:
       allow:
       - severity: medium
+    # Linear-algebra and FFT providers by compiler: a package built with the compiler in 'when:'
+    # takes each of these virtuals from the one provider named, and nothing else (so never from
+    # the nvhpc external, which the solver otherwise picks). An explicit ^other-provider in a spec
+    # is unsatisfiable; a spec group that needs one must replace this list in its override
+    # ('require::') and restate the rules it keeps.
+    # Spelling matters (tested 2026-12-03): the virtual must be a conditional dependency inside
+    # the spec ('%[when=%blas] blas=...'); naming it in 'when:' is unsatisfiable. The compiler
+    # must be in package form ('%gcc', not '%c=gcc') or installed specs escape the rule. The same
+    # 'when:' under a virtual (packages:blas:require) is silently ignored.
+    # '%llvm' also matches a package that links llvm as a library; harmless for gcc and nvhpc
+    # builds (same providers), a conflict only for an oneapi/aocc build that needs both.
+    # A package with its own 'require:' section does not get these rules.
+    require:
+    # gcc
+    - spec: '%[when=%blas] blas=openblas'
+      when: '%gcc'
+    - spec: '%[when=%lapack] lapack=openblas'
+      when: '%gcc'
+    - spec: '%[when=%scalapack] scalapack=netlib-scalapack'
+      when: '%gcc'
+    - spec: '%[when=%fftw-api] fftw-api=fftw'
+      when: '%gcc'
+    # llvm (clang/flang): same as gcc
+    - spec: '%[when=%blas] blas=openblas'
+      when: '%llvm'
+    - spec: '%[when=%lapack] lapack=openblas'
+      when: '%llvm'
+    - spec: '%[when=%scalapack] scalapack=netlib-scalapack'
+      when: '%llvm'
+    - spec: '%[when=%fftw-api] fftw-api=fftw'
+      when: '%llvm'
+    # nvhpc
+    - spec: '%[when=%blas] blas=openblas'
+      when: '%nvhpc'
+    - spec: '%[when=%lapack] lapack=openblas'
+      when: '%nvhpc'
+    - spec: '%[when=%scalapack] scalapack=netlib-scalapack'
+      when: '%nvhpc'
+    - spec: '%[when=%fftw-api] fftw-api=fftw'
+      when: '%nvhpc'
+    # oneapi
+    - spec: '%[when=%blas] blas=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers'
+    - spec: '%[when=%lapack] lapack=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers'
+    - spec: '%[when=%scalapack] scalapack=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers'
+    - spec: '%[when=%fftw-api] fftw-api=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers'
+    # intel classic
+    - spec: '%[when=%blas] blas=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers-classic'
+    - spec: '%[when=%lapack] lapack=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers-classic'
+    - spec: '%[when=%scalapack] scalapack=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers-classic'
+    - spec: '%[when=%fftw-api] fftw-api=intel-oneapi-mkl'
+      when: '%intel-oneapi-compilers-classic'
+    # aocc
+    - spec: '%[when=%blas] blas=amdblis'
+      when: '%aocc'
+    - spec: '%[when=%lapack] lapack=amdlibflame'
+      when: '%aocc'
+    - spec: '%[when=%scalapack] scalapack=amdscalapack'
+      when: '%aocc'
+    - spec: '%[when=%fftw-api] fftw-api=amdfftw'
+      when: '%aocc'
 
   cairo:
     require: +X +ft +fc +pdf +png +gobject
