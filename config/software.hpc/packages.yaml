@@ -54,6 +54,13 @@ packages:
     - spec: '+cairo'
       when: '%c=gcc'
 
+  mpi:
+    require:
+      - one_of:
+        - openmpi@5
+        - mpich@4
+        - openmpi@4
+
   mpich:
     require: 'netmod=ucx pmi=pmix romio-filesystem=nfs,quobytefs +romio +verbs +fortran +cuda'
 
