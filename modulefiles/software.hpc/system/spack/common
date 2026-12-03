@@ -1,8 +1,17 @@
 # vim: syntax=tcl
 #
 # Common spack activation code.
-# Expects the variable `root` to be set.
+# Expects the variables `root` (spack checkout) and `deployment` (name used to
+# isolate per-user spack state) to be set. `workdir` is optional and defaults
+# to $root/../../.
 #
+
+# Only one spack deployment per shell.
+conflict spack
+
+if { ![info exists workdir] } {
+    set workdir $root/../../
+}
 
 module-whatis "Spack is a package management tool designed to support multiple versions and configurations of software on a wide variety of platforms and environments. It was designed for large supercomputing centers, where many users and application teams share common installations of software on clusters with exotic architectures, using libraries that do not have a standard ABI. Spack is non-destructive: installing a new version does not break existing installations, so many configurations can coexist on the same system."
 
@@ -17,8 +26,27 @@ if { [module-info mode unload] } {
     puts prestdout "spack env deactivate; "
 }
 
+# Keep the user config scope and user cache (bootstrap store, misc_cache,
+# package_repos, etc.) out of the shared ~/.spack. Must precede source-sh:
+# setup-env.sh runs `spack --print-shell-vars`, which reads config.
+set spack_state $env(HOME)/.spack-deployments/$deployment
+setenv SPACK_USER_CONFIG_PATH $spack_state/config
+setenv SPACK_USER_CACHE_PATH $spack_state/cache
+
+# When another spack deployment is swapped out in the same module command, its
+# exported shell functions are still in our environment. source-sh would then
+# see identically-defined functions as unchanged and not record them, leaving
+# them undefined once the old deployment's functions are removed. Hide all
+# exported functions from the source-sh subshell; this only affects modulecmd's
+# own environment, not the user's shell.
+if { [module-info mode load] } {
+    foreach var [array names ::env BASH_FUNC_*] {
+        unset ::env($var)
+    }
+}
+
 source-sh bash $root/share/spack/setup-env.sh
 
 if { [module-info usergroups "software-user" ] } {
-    chdir $root/../../
+    chdir $workdir
 }
