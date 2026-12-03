@@ -2,8 +2,9 @@
 definitions:
     - libs-specs:
       - amdfftw @4.2 +openmp
+      - amdfftw @5.3 +openmp
       - boost @1.84 +atomic +chrono +context +date_time +exception +filesystem +graph +graph_parallel +iostreams +json +locale +log +math +program_options +random +regex +serialization +stacktrace +system +test +thread +timer +wave
-      - bzip2 @1.0.8 +shared
+      #- bzip2 @1.0.8 +shared
       - cgal @5.4.1
       - eigen @3.4.0
       - fftw @3.3.10 +openmp
@@ -16,13 +17,15 @@ definitions:
       - h5z-zfp @1.1.1
       - hdf5 @1.14.3 +fortran +hl
       - hdf5 @1.14.5 +fortran +hl
+      - hdf5 @2.2.0 +fortran +hl
       - imagemagick @7.1.1-39
+      - intel-oneapi-mkl @2026.1.0
       - intel-oneapi-mkl @2024.0.0
       - intel-oneapi-mkl @2023.2.0
       - intel-oneapi-mkl @2022.2.1
       - intel-oneapi-tbb @2021.11.0
       - librsvg @2.56.2
-      - libsvm @323
+      #- libsvm @323 # fork: bump to 337
       - libszip @2.1.1
       - libxc @6.1.0
       - mpfr @4.2.0
@@ -35,9 +38,11 @@ definitions:
       - nlopt @2.7.0
       - ntirpc @3.2
       - openblas @0.3.23
+      - openblas @0.3.34
       - plumed @2.8.2
       - spglib @2.0.2
       - voropp @0.4.6
-      - xerces-c @3.2.4
-      - yaml-cpp @0.8.0 ^cmake@3.30.5
+      - xerces-c @3.3.0
+      - yaml-cpp @0.8.0 
+      - yaml-cpp @0.9.0 
       - zlib @1.2.13
