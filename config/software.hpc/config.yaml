@@ -2,9 +2,9 @@ config:
   install_tree:
     root: $spack/../root
   build_stage:
-    - /dev/shm/spack-tmp/$user/spack-stage
+    - /cvmfs/spack-build/stage
     - $user_cache_path/stage
-  source_cache: /dev/shm/spack-source/core
+  source_cache: /cvmfs/spack-build/source
   template_dirs:
   - $spack/../spack-ucdavis/templates
   # Custom commands (spack externalize); see extensions/spack-externalize/README.md
