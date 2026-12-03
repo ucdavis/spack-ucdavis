@@ -20,6 +20,9 @@
 # And sets NVCOMPILER_NOSWITCHERROR=1 for Spack builds using nvhpc, so GCC-only flags that
 # build systems hard-code (e.g. libxml2's -Wno-array-bounds) warn instead of failing.
 #
+# And adds a headers property for the blas/lapack providers. Builtin has none, and the prefix
+# has no top-level include/, so spec["blas"].headers raised NoHeadersError (plumed).
+#
 # Copyright (c) 2020, NVIDIA CORPORATION. All rights reserved.
 import glob
 import os.path
@@ -790,6 +793,35 @@ class Nvhpc(Package, CompilerPackage):
             libs.append("libnvf")
 
         return find_libraries(libs, root=prefix, recursive=True)
+
+    @property
+    def headers(self):
+        """ucdavis: the BLAS/LAPACK headers (see header comment)."""
+        include = join_path(
+            self.prefix,
+            "Linux_%s" % self.spec.target.family,
+            self.version,
+            "compilers",
+            "include",
+            "lp64",
+        )
+        names = []
+
+        if "+blas" in self.spec:
+            names.extend(["cblas", "f77blas", "openblas_config"])
+
+        if "+lapack" in self.spec:
+            names.extend(["lapack", "lapacke*"])
+
+        headers = find_headers(names, root=include, recursive=False)
+        if not headers:
+            return None
+
+        # Not the default, which stops at compilers/include: that directory holds nvc's own
+        # system headers (alloca.h, intrinsics, C++ overrides) and must not be on the -I path
+        # of a dependent, least of all one built with another compiler.
+        headers.directories = [include]
+        return headers
 
     def _cc_path(self):
         candidates = glob.glob(f"{self.prefix}/**/{self.spec.version}/compilers/bin/nvc")
