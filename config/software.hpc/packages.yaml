@@ -20,9 +20,9 @@ packages:
     # Keep this as variants: (prefer: is additive on multi-valued variants, require: is hard).
     variants:
     - cuda_arch=75,86
-    #deprecation:
-    #  allow:
-    #  - severity: medium
+    deprecation:
+      allow:
+      - severity: medium
 
   cairo:
     require: +X +ft +fc +pdf +png +gobject
