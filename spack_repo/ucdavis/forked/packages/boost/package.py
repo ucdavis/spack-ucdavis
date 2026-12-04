@@ -525,6 +525,9 @@ class Boost(Package):
             filter_file("dump_ssse3", "", "libs/log/build/Jamfile.v2")
             filter_file("<define>BOOST_LOG_USE_SSSE3", "", "libs/log/build/Jamfile.v2")
             filter_file("-fast", "-O1", "tools/build/src/tools/pgi.jam")
+            # ucdavis: b2 takes the C compiler as "pgcc" next to the C++ compiler. The Spack
+            # wrapper directory has nvc, nvc++ and nvfortran only.
+            filter_file(":B=pgcc", ":B=nvc", "tools/build/src/tools/pgi.jam", string=True)
             filter_file("-fast", "-O1", "tools/build/src/engine/build.sh")
 
         # Fixes https://github.com/spack/spack/issues/29352
