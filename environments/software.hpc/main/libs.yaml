@@ -18,13 +18,11 @@ definitions:
       - hdf5 @1.14.3 +fortran +hl
       - hdf5 @1.14.5 +fortran +hl
       - hdf5 @2.2.0 +fortran +hl
-      - imagemagick @7.1.1-39
       - intel-oneapi-mkl @2026.1.0
       - intel-oneapi-mkl @2024.0.0
       - intel-oneapi-mkl @2023.2.0
       - intel-oneapi-mkl @2022.2.1
       - intel-oneapi-tbb @2021.11.0
-      - librsvg @2.56.2
       #- libsvm @323 # fork: bump to 337
       - libszip @2.1.1
       - libxc @6.1.0
@@ -35,7 +33,7 @@ definitions:
       - netlib-lapack @3.11.0
       - netlib-xblas @1.0.248
       - nlohmann-json @3.11.2
-      - nlopt @2.7.0
+      - nlopt @2.9.1
       - ntirpc @3.2
       - openblas @0.3.23
       - openblas @0.3.34
@@ -46,3 +44,11 @@ definitions:
       - yaml-cpp @0.8.0 
       - yaml-cpp @0.9.0 
       - zlib @1.2.13
+
+    # Built with gcc only. nvhpc 25.9 cannot build them: ImageMagick fails in configure and on its
+    # C flags, and librsvg is Rust, which cannot link through nvc. gcc is a core compiler, so the
+    # modules are visible whatever compiler is loaded. librsvg is also forced to gcc as a
+    # dependency in ../common/packages.gcc-libs.yaml.
+    - libs-gcc-specs:
+      - imagemagick @7.1.1-39
+      - librsvg @2.56.2

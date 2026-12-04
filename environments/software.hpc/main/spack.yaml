@@ -33,6 +33,10 @@ spack:
     - [$libs-specs]
     - [$compilers]
 
+  - matrix:
+    - [$libs-gcc-specs]
+    - ['%gcc_default']
+
   packages:
     vasp:
       permissions:
