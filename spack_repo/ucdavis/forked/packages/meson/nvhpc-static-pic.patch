@@ -1,0 +1,11 @@
+--- a/mesonbuild/compilers/mixins/pgi.py	2026-12-03 22:51:16.290006569 -0800
++++ b/mesonbuild/compilers/mixins/pgi.py	2026-12-03 22:51:16.294903605 -0800
+@@ -27,7 +27,7 @@
+     id = 'pgi'
+ 
+     def __init__(self) -> None:
+-        self.base_options = {OptionKey('b_pch')}
++        self.base_options = {OptionKey('b_pch'), OptionKey('b_staticpic')}
+ 
+         default_warn_args = ['-Minform=inform']
+         self.warn_args: T.Dict[str, T.List[str]] = {
