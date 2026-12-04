@@ -63,6 +63,42 @@ packages:
   zstd:
     require: '%gcc_default'
 
+  # --- C libraries that nvhpc 25.9 cannot build, and their link closure ---
+  # These fail under nvc because of compiler defects, not package bugs (found 2026-12-03): glib (no
+  # "asm goto", internal error in gcancellable.c), elfutils (alias symbols dropped, internal error in
+  # libcpu), fontconfig and gobject-introspection (they parse "nvc -E" output), userspace-rcu
+  # (inline asm in its unit tests). harfbuzz and pango export a C API and do not link libstdc++;
+  # their introspection step fails under nvc. librsvg is Rust: rustc cannot link through nvc.
+  # pcre2, freetype, font-util and libpng do build with nvc; they are listed so that there is one
+  # gcc copy of glib and fontconfig. Not listed, on purpose: icu4c (C++ API), and cairo, pixman,
+  # gdk-pixbuf, json-glib, libxft and the X11 libraries (they build with nvc and oneapi).
+  elfutils:
+    require: '%gcc_default'
+  fontconfig:
+    require: '%gcc_default'
+  font-util:
+    require: '%gcc_default'
+  freetype:
+    require: '%gcc_default'
+  glib:
+    require: '%gcc_default'
+  glib-bootstrap:
+    require: '%gcc_default'
+  gobject-introspection:
+    require: '%gcc_default'
+  harfbuzz:
+    require: '%gcc_default'
+  libpng:
+    require: '%gcc_default'
+  librsvg:
+    require: '%gcc_default'
+  pango:
+    require: '%gcc_default'
+  pcre2:
+    require: '%gcc_default'
+  userspace-rcu:
+    require: '%gcc_default'
+
   # --- build tools the solver would otherwise build once per vendor compiler ---
   autoconf:
     require: '%gcc_default'
@@ -89,4 +125,15 @@ packages:
   py-cython:
     require: '%gcc_default'
   python:
+    require: '%gcc_default'
+  texinfo:
+    require: '%gcc_default'   # builtin nvhpc.patch does not apply to texinfo@7.2
+
+  # --- NumPy: one gcc build for every compiler stack ---
+  # An exception to the "not on the performance path" rule. python is gcc-only already, nvc 25.9
+  # cannot compile NumPy (internal error in the SIMD loops), and the builtin recipe conflicts
+  # NumPy 2 with oneapi. Python bindings built with nvhpc or oneapi (nlopt +python) import this
+  # build (tested 2026-12-03, both import orders). It links OpenBLAS: a Python extension that
+  # links MKL itself must not be mixed with it, so keep such packages (py-scipy ...) on gcc too.
+  py-numpy:
     require: '%gcc_default'

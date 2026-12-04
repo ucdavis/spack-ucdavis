@@ -34,6 +34,10 @@ concretizer:
   #     gettext and their closures). Rules for adding one: C-only ABI (no Fortran modules, no C++
   #     API used by the HPC stack), not on the performance/OpenMP path, and every link/run
   #     dependency listed too. Keep each entry in both files.
+  #     The same file also forces gcc for C libraries that nvhpc 25.9 cannot build (glib,
+  #     elfutils, fontconfig, gobject-introspection, harfbuzz, pango, librsvg ...); the reasons
+  #     are next to each group there.
+  #     py-numpy is a deliberate exception to the performance rule; see the note in that file.
   #  3. Build tools the solver would otherwise build per vendor compiler (perl, cmake, python ...);
   #     the exemption is a safety net in case one becomes a run dependency of a vendor root.
   # Not listed, on purpose: openmpi, mpich, ucx, hwloc, pmix, prrte, libevent, yaksa, and in main
@@ -47,10 +51,18 @@ concretizer:
   #- cuda
   - curl
   - diffutils
+  - elfutils
   - expat
   - file
+  - font-util
+  - fontconfig
+  - freetype
   - gdbm
   - gettext
+  - glib
+  - glib-bootstrap
+  - gobject-introspection
+  - harfbuzz
   - julia
   - krb5
   - less
@@ -61,6 +73,8 @@ concretizer:
   - libmd
   - libnl
   - libpciaccess
+  - libpng
+  - librsvg
   - libtool
   - libxcrypt
   - libxml2
@@ -73,16 +87,21 @@ concretizer:
   - numactl
   - openssh
   - openssl
+  - pango
+  - pcre2
   - perl
   - pigz
   - pkgconf
   - py-cython
+  - py-numpy
   - python
   - rdma-core
   - readline
   - rust
   - sqlite
   - tar
+  - texinfo
+  - userspace-rcu
   - util-linux-uuid
   - xz
   - zlib-ng
