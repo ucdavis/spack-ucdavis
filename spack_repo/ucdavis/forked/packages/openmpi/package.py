@@ -1005,6 +1005,14 @@ with '-Wl,-commons,use_dylibs' and without
         hdrs = HeaderList(find(self.prefix.include, "mpi.h", recursive=False))
         if not hdrs:
             hdrs = HeaderList(find(self.prefix, "mpi.h", recursive=True))
+        # ucdavis: Open MPI installs its Fortran modules (mpi.mod, mpi_f08.mod) in <prefix>/lib.
+        # nvfortran reads them again for every unit that uses a module compiled against them,
+        # for example "USE HDF5" with a parallel HDF5, even when that unit never names MPI. A
+        # package that does not ask CMake or the MPI wrapper for the module directory then fails
+        # with "Unable to open MODULE file mpi_f08.mod" (hdf5@2.2.0 hl, h5z-zfp). gfortran and
+        # ifx do not need this. Put the directory on the compiler wrapper's include path.
+        if hdrs and find(self.prefix.lib, "mpi*.mod", recursive=False):
+            hdrs.directories = hdrs.directories + [self.prefix.lib]
         return hdrs or None
 
     @property
