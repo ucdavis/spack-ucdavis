@@ -12,10 +12,34 @@ spack:
   - ../common/packages.gcc-libs.yaml
   specs:
   # splatted specs, see definitions
-  - $compiler-pkgs
-  - $core-specs
+  - group: compilers
+    specs:
+    - $compiler-pkgs
+  - group: core
+    specs:
+    - $core-specs
+  - group: libs
+    needs:
+      - compilers
+      - core
+    specs:
+    - matrix:
+      - [$libs-specs]
+      - [$compilers]
 
+    - matrix:
+      - [$libs-gcc-specs]
+      - ['%gcc_default']
 
+  - group: general
+    needs: [libs]
+    specs:
+    - $general-specs
+    override:
+      packages:
+        all:
+          prefer:
+          - '%gcc_default'
   #- matrix:
   #  - [$utils-specs]
   #  - [$default-target]
@@ -29,15 +53,12 @@ spack:
   #  - [$perl-specs]
   #  - [$default-target]
 
-  - matrix:
-    - [$libs-specs]
-    - [$compilers]
 
-  - matrix:
-    - [$libs-gcc-specs]
-    - ['%gcc_default']
 
   packages:
+    #all:
+    #  prefer:
+    #    - '%gcc_default'
     vasp:
       permissions:
         group: ark245grp
@@ -49,6 +70,9 @@ spack:
       exclude:
       #- llvm
       - repeatmasker # short term fix: repeatmasker is downloading giant DB files
+      - nlopt %oneapi 
+      - nlopt %intel 
+      - nlopt %nvhpc
       projections:
         "%intel":   "{architecture.platform}-{architecture.target}/oneapi-classic-{compiler.version}/{name}-{version}"
         "%oneapi":  "{architecture.platform}-{architecture.target}/oneapi-{compiler.version}/{name}-{version}"

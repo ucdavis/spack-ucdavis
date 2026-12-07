@@ -67,6 +67,11 @@ packages:
     - spec: '%[when=%fftw-api] fftw-api=intel-oneapi-mkl'
       when: '%intel-oneapi-compilers'
 
+  atlas:
+    deprecation:
+      allow:
+      - severity: critical
+
   cairo:
     require: +X +ft +fc +pdf +png +gobject
 
@@ -79,6 +84,11 @@ packages:
 
   dbus:
     require: '@1.13.6 system-socket=/var/run/dbus/system_bus_socket'
+
+  eigen:
+    deprecation:
+      allow:
+      - severity: critical
 
   environment-modules:
     variants: etcdir=/etc/environment-modules
@@ -126,6 +136,11 @@ packages:
       - spec: 'romio-filesystem=nfs,quobytefs' # Make sure pmix version matches openmpi's internal pmix version
         when: '@5:'
         message: 'openmpi: romio-filesystem variants for @5:'
+
+  root:
+    deprecation:
+      allow:
+      - severity: critical
 
   slurm:
     require: '+pmix +mariadb +hwloc +restd +nvml +cgroup +pam +lua sysconfdir=/etc/slurm'
