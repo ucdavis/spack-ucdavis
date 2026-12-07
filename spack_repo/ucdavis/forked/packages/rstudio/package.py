@@ -55,7 +55,10 @@ class Rstudio(CMakePackage):
     #depends_on("qt+webkit@5.12:5.14")
     depends_on("qt@5.15.8:")
     depends_on("patchelf@0.9:")
-    depends_on("yarn")
+    # The bundled quarto tree (src/gwt/lib/quarto) is a yarn classic project: its lockfile is
+    # "yarn lockfile v1", and the root and apps/vscode are both named "quarto". Yarn 2 and
+    # later stop with "Duplicate workspace name quarto" in the panmirror step.
+    depends_on("yarn@:1")
     depends_on("pandoc@2.11.4:")
     depends_on("icu4c")
     depends_on("soci~static~mysql+boost+postgresql+sqlite cxxstd=14")
