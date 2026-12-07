@@ -59,7 +59,16 @@ class Rstudio(CMakePackage):
     depends_on("pandoc@2.11.4:")
     depends_on("icu4c")
     depends_on("soci~static~mysql+boost+postgresql+sqlite cxxstd=14")
+    # rstudio pins soci 4.0.3 (dependencies/common/install-soci, same in 2024.09 and 2026.08).
+    # soci 4.1 headers refuse anything below C++14 (soci-platform.h), and rstudio up to
+    # 2024.09 compiles with -std=c++11 (src/cpp/CMakeLists.txt). 4.1 is untested with 2026.
+    depends_on("soci@:4.0")
     depends_on("java@8:")
+    # The GWT build needs the JDK that upstream builds with: up to 2024.09 javac targets 1.8
+    # and upstream installs openjdk 11; 2026.07.1 sets javac.version=17 (src/gwt/build.xml),
+    # so an older JDK fails with "invalid target release: 17". Newer JDKs are untested.
+    depends_on("java@11:17", when="@2024.09.0-375")
+    depends_on("java@17", when="@2026.07.1-147:")
     depends_on("libpam", when="+server")
     depends_on("openssl@3:")
     depends_on("gettext")
