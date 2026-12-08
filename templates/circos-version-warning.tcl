@@ -1,4 +1,4 @@
-{% extends "hpccf/default.tcl" %}
+{% extends "default.tcl" %}
 {% block postload %}
 {{ super() }}
    puts stderr "NOTE: circos --version reports 0.69-8, while the actual version is 0.69-9."

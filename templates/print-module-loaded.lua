@@ -1,4 +1,4 @@
-{% extends "hpccf/base.lua" %}
+{% extends "base.lua" %}
 
 {% block postload %}
    {{ super() }}

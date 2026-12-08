@@ -1,4 +1,4 @@
-{% extends "hpccf/base.tcl" %}
+{% extends "base.tcl" %}
 {% block postload%}
    {{ super() }}
    puts stderr "Module [module-info name] loaded"

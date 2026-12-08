@@ -1,4 +1,4 @@
-{% extends "hpccf/default.tcl" %}
+{% extends "default.tcl" %}
 {% block footer %}
 {{ super() }}
 

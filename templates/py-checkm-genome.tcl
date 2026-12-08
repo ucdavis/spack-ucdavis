@@ -1,4 +1,4 @@
-{% extends "hpccf/default.tcl" %}
+{% extends "default.tcl" %}
 {% block footer %}
 {{ super() }}
    puts stderr "NOTE: you must set the environment variable CHECKM_DATA_PATH

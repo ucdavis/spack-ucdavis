@@ -1,4 +1,4 @@
-{% extends "hpccf/default.lua" %}
+{% extends "default.lua" %}
 {% block footer %}
 {{ super() }}
 

@@ -1,4 +1,4 @@
-{% extends "hpccf/default.tcl" %}
+{% extends "default.tcl" %}
 {% block footer %}
 {{ super() }}
 set-alias gcc /usr/bin/gcc-{{spec.version[0]}}
