@@ -26,7 +26,7 @@ concretizer:
   # A list keeps mixing disabled except for the named packages: everything that links into an
   # nvhpc/oneapi root must use that compiler unless it is listed here. The exemption covers only
   # the named node, not its dependencies, so a library's whole link/run closure has to be listed.
-  # Three groups:
+  # Four groups:
   #  1. System externals built with gcc@11.4.0 (packages.external.yaml): apptainer, julia,
   #     mariadb, mariadb-c-client, mesa, munge, openssl, rust.
   #  2. Plain-C libraries in the MPI stacks' link closures, built once with %gcc_default via
@@ -40,12 +40,15 @@ concretizer:
   #     py-numpy is a deliberate exception to the performance rule; see the note in that file.
   #  3. Build tools the solver would otherwise build per vendor compiler (perl, cmake, python ...);
   #     the exemption is a safety net in case one becomes a run dependency of a vendor root.
+  #  4. Tools that must use one compiler and are only run, never linked, by their dependents:
+  #     bwa-mem2 (classic Intel, as upstream recommends; its only link dependency is zlib-ng).
   # Not listed, on purpose: openmpi, mpich, ucx, hwloc, pmix, prrte, libevent, yaksa, and in main
   # hdf5, netcdf, fftw, openblas, scalapack (Fortran modules, C++ or performance).
   compiler_mixing:
   - apptainer
   - autoconf
   - automake
+  - bwa-mem2
   - bzip2
   - cmake
   #- cuda
