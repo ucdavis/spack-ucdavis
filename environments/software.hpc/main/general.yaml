@@ -87,7 +87,7 @@
       - gate @9.1
       - gatk @4.5.0.0
       - gaussian @16-B.01
-      - gdal @3.10.0
+      - gdal @3.10.0 ~arrow ~parquet # arrow 24 headers need C++20, gdal 3.10 builds as C++17
       - gcta @1.91.2
       - gdl @1.1.1
       - gdl @1.1.1 +graphicsmagick +wx
@@ -120,7 +120,7 @@
       - imagemagick @7.1.1-29
       - infernal @1.1.4
       - interproscan @5.78-109.0 +databases
-      - iq-tree @2.3.1
+      - iq-tree @2.3.1 ^boost@:1.86 # builds as C++11; newer Boost.Math needs C++14
       - jags @4.3.2
       - jellyfish @1.1.11
       - jellyfish @2.3.0
