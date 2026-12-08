@@ -19,7 +19,8 @@ An overlay file looks like this::
 
 Each overlay whose ``match`` spec is satisfied by a root is merged into the generated entry
 of that root, in file order. Relative paths under ``compilers`` are resolved against the
-projected prefix of the root.
+projected prefix of the root, and ``{prefix}`` in a string under ``environment`` is replaced
+by that prefix (for example ``GOROOT: '{prefix}/go'``).
 """
 import copy
 import os
@@ -35,6 +36,21 @@ from .generate import ExternalizeError
 DEFAULT_FILENAME = "externalize.yaml"
 
 TOP_LEVEL_KEY = "externalize"
+
+
+#: Placeholder for the projected prefix of the root, in strings under ``environment``
+PREFIX_PLACEHOLDER = "{prefix}"
+
+
+def _substitute_prefix(data: Any, prefix: str) -> Any:
+    """Return ``data`` with the prefix placeholder replaced in every string value."""
+    if isinstance(data, dict):
+        return {key: _substitute_prefix(value, prefix) for key, value in data.items()}
+    if isinstance(data, list):
+        return [_substitute_prefix(value, prefix) for value in data]
+    if isinstance(data, str):
+        return data.replace(PREFIX_PLACEHOLDER, prefix)
+    return data
 
 
 def _deep_merge(destination: Dict[str, Any], source: Dict[str, Any]) -> None:
@@ -67,6 +83,8 @@ class Overlay:
             for language, path in compilers.items():
                 if isinstance(path, str) and not os.path.isabs(path):
                     compilers[language] = os.path.join(prefix, path)
+        if "environment" in self.extra_attributes:
+            attributes["environment"] = _substitute_prefix(attributes["environment"], prefix)
         self.times_applied += 1
         return True
 

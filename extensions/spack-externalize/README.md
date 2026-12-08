@@ -126,7 +126,8 @@ externalize:
 
 Every overlay whose `match` spec a root satisfies is deep-merged into that root's
 `extra_attributes`, in file order. Relative paths under `compilers` are resolved against the
-root's prefix in the view. An overlay that matches no root produces a warning.
+root's prefix in the view. In strings under `environment`, `{prefix}` is replaced by that prefix,
+for a variable that must point inside the package (`GOROOT: '{prefix}/go'`). An overlay that matches no root produces a warning.
 
 ## Validation
 

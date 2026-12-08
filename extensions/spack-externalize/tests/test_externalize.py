@@ -326,6 +326,40 @@ def test_overlay_merges_attributes_and_resolves_compiler_paths(mock_packages, co
     assert matching.extra_attributes["compilers"]["fortran"] == "bin/flang-new"
 
 
+def test_overlay_substitutes_the_prefix_in_environment_values(mock_packages, config):
+    spec = spack.concretize.concretize_one("mpich")
+    data = {
+        "externalize": {
+            "overlays": [
+                {
+                    "match": "mpich",
+                    "extra_attributes": {
+                        "environment": {
+                            "set": {"MPICH_ROOT": "{prefix}/sub", "PLAIN": "value"},
+                            "prepend_path": {"PATH": "{prefix}/tools"},
+                        },
+                        "other": "{prefix}",
+                    },
+                }
+            ]
+        }
+    }
+    (matching,) = overlay.parse_overlays(data)
+    entry = {}
+
+    assert matching.apply(entry, spec, "/view/mpich") is True
+    assert entry["extra_attributes"] == {
+        "environment": {
+            "set": {"MPICH_ROOT": "/view/mpich/sub", "PLAIN": "value"},
+            "prepend_path": {"PATH": "/view/mpich/tools"},
+        },
+        # Only values under "environment" are substituted
+        "other": "{prefix}",
+    }
+    # The overlay itself keeps the placeholder
+    assert matching.extra_attributes["environment"]["set"]["MPICH_ROOT"] == "{prefix}/sub"
+
+
 @pytest.mark.parametrize(
     "data,message",
     [
