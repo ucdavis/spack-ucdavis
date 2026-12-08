@@ -4,7 +4,8 @@
 # Package directory names use underscores (bwa_mem2). Existing copies in <dest-dir> are replaced.
 set -euo pipefail
 dest=${1:?usage: new-scratch-repo.sh <dest-dir> <package-dir-name>...}; shift
-src=${SPACK_UCDAVIS_WORKTREE:-/cvmfs/hpc.ucdavis.edu/sw/spack-blue/spack-ucdavis}/spack_repo/ucdavis
+here=$(dirname "$(realpath "$0")")
+src=${SPACK_UCDAVIS_WORKTREE:-$(realpath "$here/../../../..")}/spack_repo/ucdavis
 repo=$dest/spack_repo/rstest
 mkdir -p "$repo/packages"
 printf 'repo:\n  namespace: rstest\n  api: v2.0\n' > "$repo/repo.yaml"

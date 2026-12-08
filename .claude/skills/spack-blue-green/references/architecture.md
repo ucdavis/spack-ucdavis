@@ -17,8 +17,13 @@ has changed. Add the date and how you checked.
 
 ## 1. Top-level layout
 
-`/cvmfs/hpc.ucdavis.edu/sw/spack-blue` (`spack-prod` is a symlink to it; blue/green groundwork). The
-directory itself is not a git repository; `spack/` and `spack-ucdavis/` are.
+`/cvmfs/hpc.ucdavis.edu/sw/` holds `spack-blue`, `spack-green`, and `spack-prod`, a symlink to the
+active one (blue as of 2026-12-08). This is groundwork for a blue/green deployment: build and verify in
+the inactive tree, then repoint `spack-prod`. `spack-prod` paths in config are intended; paths under
+the old `sw/spack` are the stale ones. `spack-green` was not inspected when this was written. A tree's
+top directory is not a git repository; `spack/` and `spack-ucdavis/` inside it are.
+
+Layout of a tree (checked on blue):
 
 | Path | What it is |
 |---|---|
@@ -33,6 +38,7 @@ directory itself is not a git repository; `spack/` and `spack-ucdavis/` are.
 | `views/`, `env/*/view` | environment views |
 | `staging` | symlink to `/dev/shm/spack-tmp/software-user/spack-stage/` |
 | `logs/`, `patches/`, `manual-mirror/` | install logs, saved patches, manually fetched sources |
+| `.claude/skills/spack-blue-green` | symlink to this skill in `spack-ucdavis/.claude/skills/` |
 
 ## 2. What is live on save, and what lags
 

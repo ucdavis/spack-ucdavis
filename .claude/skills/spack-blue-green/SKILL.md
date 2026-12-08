@@ -1,15 +1,23 @@
 ---
-name: spack-blue-testing
-description: Test Spack changes on the UC Davis HPC "blue" deployment (/cvmfs/hpc.ucdavis.edu/sw/spack-blue, also reached as spack-prod) without touching anything live, and look up how the deployment is laid out. Use this whenever the work involves a test concretization, a "would this solve" or "what would rebuild" question, a recipe or config change that needs checking before deploy, a failed build to reproduce or continue by hand, a scratch copy of env/main, env/core or env/compilers, a module template render, or any question about where blue's config, environments, package repos, views, modules or store live and which edits take effect immediately. Use it even when the user only pastes a concretizer error or a failed-build log path.
+name: spack-blue-green
+description: Work on the UC Davis HPC blue/green Spack deployments (/cvmfs/hpc.ucdavis.edu/sw/spack-prod, which points at spack-blue or spack-green) without touching anything live - test changes, create, fork, patch or update package recipes, and look up how the deployment is laid out. Use this whenever the work involves a new package, a new version of a package, forking a builtin recipe, a patch, a test concretization, a "would this solve" or "what would rebuild" question, a recipe or config change that needs checking before deploy, a failed build to reproduce or continue by hand, a scratch copy of env/main, env/core or env/compilers, a module template render, or any question about where blue's config, environments, package repos, views, modules or store live and which edits take effect immediately. Use it even when the user only pastes a concretizer error or a failed-build log path.
 ---
 
-# Testing changes on the blue Spack deployment
+# Working on the blue/green Spack deployment
 
-Blue is a production software tree. Almost every file an admin edits there is read live, and several
+There are two deployment trees, `/cvmfs/hpc.ucdavis.edu/sw/spack-blue` and `spack-green`. The active
+one is whichever `/cvmfs/hpc.ucdavis.edu/sw/spack-prod` points at (blue as of 2026-12-08); a proper
+blue/green switch-over is planned, so check the link (`readlink /cvmfs/hpc.ucdavis.edu/sw/spack-prod`)
+instead of assuming, and say which tree you are working in. Paths below are relative to the tree's top
+directory. "Blue" in these files means the active tree at the time of writing.
+
+The active tree is a production software tree. Almost every file an admin edits there is read live, and several
 ordinary Spack commands rewrite shared state as a side effect. The methods below exist so a change can be
 proven (it solves, it builds, it renders) before anything live changes. Read
 `references/architecture.md` first if you do not already know which files are live; read
 `references/pitfalls.md` before copying an environment or running any command that is not listed here.
+For a new package, a new version, a fork of a builtin recipe or a patch, follow
+`references/packages.md`, then come back here to test it.
 
 When you learn something new about the layout or hit a new trap, add it to the matching reference file
 (with the date and how you verified it). The references are the team's record of the deployment, so keep
@@ -31,7 +39,7 @@ them factual: say what you observed, and mark guesses as guesses.
 ## Setup for every command
 
 ```bash
-cd /cvmfs/hpc.ucdavis.edu/sw/spack-blue
+cd /cvmfs/hpc.ucdavis.edu/sw/spack-blue    # the tree you are working in
 export SPACK_USER_CONFIG_PATH=/home/software-user/.spack-deployments/blue/config
 export SPACK_USER_CACHE_PATH=/home/software-user/.spack-deployments/blue/cache
 ```
@@ -139,7 +147,8 @@ target path and whether it exists. Nothing is written. Writing the files is
 ## Level 4: the real thing
 
 Only the user's deploy proves a change: push `v1-migrate`, fast-forward `repos/ucdavis-root`,
-reconcretize, install. Order matters: a spec in `general.yaml` naming a version that exists only in the
+deconcretize the changed packages, concretize, install (`spack -e <env> deconcretize <pkg>` then
+`spack -e <env> concretize`; see `references/packages.md`). Order matters: a spec in `general.yaml` naming a version that exists only in the
 worktree recipe fails to concretize until the repo is deployed. Say so when handing over.
 
 ## Reporting
