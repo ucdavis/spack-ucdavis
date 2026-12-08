@@ -25,6 +25,9 @@ class Kraken(Package):
     depends_on("cxx", type="build")  # generated
 
     depends_on("perl", type=("build", "run"))
+    # install_kraken.sh runs make. Without this the system make 4.3 is used, and it cannot read
+    # the fifo jobserver that Spack's gmake 4.4 passes down ("invalid --jobserver-auth string").
+    depends_on("gmake", type="build")
     # Does NOT support JELLYFISH 2.0. Ver 1.1.11 is the last version of
     # JELLYFISH 1.
     depends_on("jellyfish@1.1.11", when="@1.0")

@@ -13,7 +13,10 @@ class Bayenv2(Package):
     homepage = "https://bitbucket.org/tguenther/bayenv2_public/src/master/"
     
 
-    version("2.0", sha256="90fbf44e8137f62d7912e07a78777c8cea66a296a84ccf581afa3a0f12968da5",
+    # Bitbucket regenerates this archive, so its checksum changes while the contents do not
+    # (bayenv2 and calc_bf.sh were compared with the previous install on 2026-12-08). The
+    # upstream workspace is marked deactivated; keep a copy in the mirror.
+    version("2.0", sha256="d1b70f5acb9ead25b373860af134117645ce3d861bf24ba3f6ef80bbd87e2635",
             url = "https://bitbucket.org/tguenther/bayenv2_public/get/edcea648df0f.zip")
 
     def install(self, spec, prefix):

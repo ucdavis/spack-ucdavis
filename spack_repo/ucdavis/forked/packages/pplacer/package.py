@@ -116,7 +116,9 @@ class Pplacer(Package):
             install("pplacer.exe", join_path(prefix.bin, "pplacer"))
             install("rppr.exe", join_path(prefix.bin, "rppr"))
 
-    @when("1.1.alpha19")
+    # "@" was missing upstream, so this never matched and the install phase raised
+    # NotImplementedError.
+    @when("@1.1.alpha19")
     def install(self, spec, prefix):
         install_tree("scripts", prefix.bin)
         force_remove(join_path(prefix.bin, "setup.py"))

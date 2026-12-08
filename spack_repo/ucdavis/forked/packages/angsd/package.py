@@ -42,7 +42,11 @@ class Angsd(MakefilePackage):
         env.set("R_LIBS", self.prefix.R)
 
     def setup_build_environment(self, env):
-        env.set("HTSSRC", "systemwide")
+        # 0.940 understands HTSSRC=systemwide. Older Makefiles treat any value as a source
+        # directory and end up linking "/libhts.a"; they use the installed htslib when the
+        # variable is unset.
+        if self.spec.satisfies("@0.940:"):
+            env.set("HTSSRC", "systemwide")
 
     def install(self, spec, prefix):
         binaries = ["angsd", "misc/realSFS", "misc/thetaStat", "misc/NGSadmix"]
