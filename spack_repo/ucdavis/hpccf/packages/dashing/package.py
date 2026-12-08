@@ -35,13 +35,28 @@ class Dashing(MakefilePackage):
     depends_on("cxx", type="build")
     depends_on("git", type="build", when="@0.4.0")
 
-    conflicts("%gcc@8:", when="@:1")
+    # Neither Intel compiler builds dashing: icc stops in src/dashing.cpp of 0.4.0 (target
+    # attributes in libpopcnt.h, internal error in vec.h) and icx on the AVX-512 code of 1.0.3.
+    # Without this the solver falls back to them when the gcc bound below excludes the default.
+    requires("%gcc", msg="dashing builds only with gcc")
+    # 0.4.0 builds with gcc 7.5 and, with the include added in patch(), gcc 13.5.
+    # 1.0.3 builds with gcc 13.5 but not gcc 7 (no _mm256_setr_m128i). 0.5.7b is untested with
+    # newer gcc, so it keeps the old bound.
+    conflicts("%gcc@8:", when="@0.5.7b")
+    conflicts("%gcc@:7", when="@1:")
 
     build_targets = ["dashing"]
     no_cache = True
 
     def setup_build_environment(self, env: EnvironmentModifications) -> None:
         env.set("PREFIX", self.prefix)
+
+    @when("@0.4.0")
+    def patch(self):
+        # gcc 8 and later no longer pull <ostream> in through <iterator>. The header lives in
+        # submodules, so edit it in place.
+        for header in find(".", "compact_iterator.hpp"):
+            filter_file("#include <iterator>", "#include <iterator>\n#include <ostream>", header)
 
     def build(self, spec, prefix):
         if spec.satisfies("@0.4.0"):
@@ -53,7 +68,11 @@ class Dashing(MakefilePackage):
             with working_dir(zstd_path):
                 make("lib")
             shutil.move(join_path(zstd_path, "lib", "libzstd.a"), "bonsai")
-        make()
+            # Several rules rebuild and move libzstd.a; in parallel they race
+            # ("mv: cannot stat 'lib/libzstd.a'").
+            make(parallel=False)
+        else:
+            make()
 
     def install(self, spec, prefix):
         make("PREFIX={0}".format(prefix), "install")

@@ -15,6 +15,7 @@ class BwaMem2(MakefilePackage):
     homepage = "https://github.com/bwa-mem2/bwa-mem2"
     url = "https://github.com/bwa-mem2/bwa-mem2/releases/download/v2.2.1/Source_code_including_submodules.tar.gz"
 
+    version("2.3", sha256="0c48a1ea800af499ae7264b4c8908c4ca35fbe5a7df2ad6106c79aa94bb49cbb")
     version("2.2.1", sha256="9b001bdc7666ee3f14f3698b21673714d429af50438b894313b05bc4688b1f6d")
 
     depends_on("c", type="build")
@@ -24,6 +25,16 @@ class BwaMem2(MakefilePackage):
     patch("stdcheaders.patch")
 
     conflicts("%gcc@8:")
+    # Upstream builds its releases with the Intel compiler and reports them faster than gcc
+    # builds. bwa-mem2 is in concretizer:compiler_mixing so that roots built with another
+    # compiler can depend on it.
+    requires("%intel", msg="bwa-mem2 is built with the classic Intel compiler")
+
+    def url_for_version(self, version):
+        return (
+            "https://github.com/bwa-mem2/bwa-mem2/releases/download/"
+            f"v{version}/Source_code_including_submodules.tar.gz"
+        )
 
     @property
     def build_targets(self):
