@@ -56,6 +56,10 @@ packages:
     - spec: go@=1.23.2 build_system=generic arch=linux-ubuntu22.04-x86_64_v3
       prefix: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/core/view/linux-x86_64_v3/gcc-13.5.0/go-1.23.2
       id: go-1.23.2-gcc-13.5.0-x86_64_v3
+      extra_attributes:
+        environment:
+          set:
+            GOROOT: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/core/view/linux-x86_64_v3/gcc-13.5.0/go-1.23.2/go
       dependencies:
       - id: gcc-13.5.0-gcc-11.4.0-x86_64_v3
         deptypes:
@@ -64,6 +68,10 @@ packages:
     - spec: go@=1.27.1 build_system=generic arch=linux-ubuntu22.04-x86_64_v3
       prefix: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/core/view/linux-x86_64_v3/gcc-13.5.0/go-1.27.1
       id: go-1.27.1-gcc-13.5.0-x86_64_v3
+      extra_attributes:
+        environment:
+          set:
+            GOROOT: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/core/view/linux-x86_64_v3/gcc-13.5.0/go-1.27.1/go
       dependencies:
       - id: gcc-13.5.0-gcc-11.4.0-x86_64_v3
         deptypes:

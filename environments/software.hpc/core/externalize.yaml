@@ -1,0 +1,12 @@
+# Site attributes that `spack externalize` cannot derive from the environment. Each overlay
+# is merged into the generated external of every root matching its spec; see
+# extensions/spack-externalize/README.md.
+externalize:
+  overlays:
+  # The view hardlinks bin/go out of the Go tree, so the binary can no longer find its GOROOT
+  # ("go: cannot find GOROOT directory: 'go' binary is trimmed and GOROOT is not set").
+  - match: go
+    extra_attributes:
+      environment:
+        set:
+          GOROOT: '{prefix}/go'
