@@ -113,7 +113,7 @@ recipe's own steps. State which level the change reached.
 
 A changed recipe does not reach an environment by itself. Its package hash is part of every concrete
 spec that uses it, and the lockfile keeps the old ones. After a package is forked, patched or given a
-new version, and once the recipes are deployed (push `v1-migrate`, fast-forward `repos/ucdavis-root`),
+new version, and once the recipes are deployed (push `v1-migrate`, then `spack repo update ucdavis`),
 tell the user to run, for each environment that uses the package:
 
 ```bash
@@ -124,5 +124,6 @@ spack -e <env> concretize
 `deconcretize <pkg>` removes the matching specs from the lockfile so that the next `concretize` solves
 them again with the new recipe; a plain `concretize` alone keeps the old concrete specs. Dependents
 that should pick up the change need deconcretizing too (name them, or use `--root` to limit the command
-to roots). Both commands are live and are the user's to run; give them the exact command lines with the
-environment and package names filled in, and say which roots you expect to change.
+to roots). Both commands are live and are the user's to run. Print the complete sequence as a copyable
+`bash` block with the environment and every package name filled in, as SKILL.md "Follow-up commands"
+describes, and say which roots you expect to change.

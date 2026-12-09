@@ -51,7 +51,7 @@ Live the moment the file is saved (read through the symlinks above):
 Lags until deployed:
 - Package recipes. `repos.yaml` maps `ucdavis` to the clone `repos/ucdavis-root` (GitHub, branch
   `v1-migrate`). A recipe edit in the worktree is invisible to Spack until the branch is pushed and that
-  clone is fast-forwarded. Both steps are the user's.
+  clone is updated with `spack repo update ucdavis`. Both steps are the user's.
 
 Consequence: a spec list can name a version that the deployed recipe does not have yet. Deploy the
 recipes before reconcretizing.

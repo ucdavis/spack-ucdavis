@@ -27,7 +27,7 @@ them factual: say what you observed, and mark guesses as guesses.
 
 - Ask before any live change. Live means: files under `spack-ucdavis/config`, `spack-ucdavis/environments`
   and `spack-ucdavis/templates` (read through symlinks, effective on save), the store, views, module
-  trees, the lockfiles, pushing `v1-migrate`, and fast-forwarding `repos/ucdavis-root`. Recipe edits in the
+  trees, the lockfiles, pushing `v1-migrate`, and updating the deployed recipe clone (`spack repo update ucdavis`). Recipe edits in the
   worktree are not live until deployed, so they are fine to make and leave uncommitted.
 - Commit or push only when asked.
 - Say exactly how far a check went. "Solves" is not "builds", and a hand build is not a `spack install`.
@@ -146,7 +146,7 @@ target path and whether it exists. Nothing is written. Writing the files is
 
 ## Level 4: the real thing
 
-Only the user's deploy proves a change: push `v1-migrate`, fast-forward `repos/ucdavis-root`,
+Only the user's deploy proves a change: push `v1-migrate`, run `spack repo update ucdavis`,
 deconcretize the changed packages, concretize, install (`spack -e <env> deconcretize <pkg>` then
 `spack -e <env> concretize`; see `references/packages.md`). Order matters: a spec in `general.yaml` naming a version that exists only in the
 worktree recipe fails to concretize until the repo is deployed. Say so when handing over.
@@ -156,3 +156,42 @@ worktree recipe fails to concretize until the repo is deployed. Say so when hand
 Lead with what was found, then give for each change: what it is, which level it passed, and what is
 still untested. List live changes separately from worktree-only changes, with the files. End with the
 approval question for any live action, naming the action and the file.
+
+### Follow-up commands: always print them
+
+Whenever the user has something to run afterwards (deploy, deconcretize, concretize, install, module
+refresh, uninstall), give the actual command lines in one fenced `bash` block that can be copied and
+run as it stands. Never describe them in prose ("deconcretize bismark, hisat2 and velvet, then
+concretize") and never leave placeholders such as `<env>` or `<pkg>` in them.
+
+- Fill in every name: the environment path, each package or `/hash`, the branch.
+- Write commands relative to `/cvmfs/hpc.ucdavis.edu/sw/spack-blue` and start the block with that `cd`.
+- Put the steps in the order they must run, one command per line, the whole sequence every time (do
+  not say "the usual deploy").
+- Several packages go on one `deconcretize` line. Add `-a` when a name matches more than one concrete
+  spec in the lockfile (check the lockfile; `plink`, `amber`, `gdl`, `gate` and `velvet` do today), and
+  `-y` so it does not stop to ask.
+- Name the specs on the `install` line whenever the work is about particular packages:
+  `spack -e env/main install gate plink@1.9.2`, not a bare `spack -e env/main install`. A bare install
+  walks every uninstalled root, so the user waits for all the unrelated failing specs to fail again
+  before seeing the result they care about. With names, Spack installs every concrete spec in the
+  environment that matches any of them (all matches, not just one), plus dependencies. List the roots
+  you expect to build, including roots that were only blocked by the changed package (for a diamond
+  fix, name braker and orthofinder), and add a version when a name also matches a spec that is not
+  part of the work. Use the bare form only when the aim is the whole environment.
+- To bring the deployed recipe clone (`repos/ucdavis-root`) up to the pushed branch, the command is
+  `spack repo update ucdavis`. Do not give a manual `git pull` or `git -C repos/ucdavis-root ...` for
+  this.
+- Put anything the user must know about a line in a `#` comment on it or in a sentence after the
+  block, not in place of the command.
+
+For example, after recipe changes to gate and plink:
+
+```bash
+cd /cvmfs/hpc.ucdavis.edu/sw/spack-blue
+git -C spack-ucdavis push origin v1-migrate
+spack repo update ucdavis
+spack -e env/main deconcretize -y -a gate plink@1.9-beta7.7
+spack -e env/main concretize
+spack -e env/main install gate plink@1.9.2
+```
