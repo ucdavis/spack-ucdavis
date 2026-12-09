@@ -117,6 +117,10 @@ class Amber(CMakePackage, Package, CudaPackage):
     # Workaround to use NVIDIA compilers to build the bundled Boost
     patch("nvhpc-boost.patch", when="@18:20 %nvhpc")
 
+    # Amber 26 stops at configure time for CUDA >= 12.9. Add a CUDA 13 branch to the GPU
+    # target selection (SM7.5 and newer, C++17). See also CMakeBuilder.fix_cuda13_clock_rate.
+    patch("cuda-13.patch", when="@26 +cuda")
+
     variant("mpi", description="Build MPI executables", default=True)
     variant("openmp", description="Use OpenMP pragmas to parallelize", default=False)
     variant("x11", description="Build programs that require X11", default=False)
@@ -151,10 +155,10 @@ class Amber(CMakePackage, Package, CudaPackage):
     # The pmemd distribution's CMake buildsystem only knows how to consume a
     # small set of external libraries (blas, lapack, netcdf, netcdf-fortran);
     # pmemd uses its own internal PME FFT, so fftw/pnetcdf/readline are neither
-    # needed nor accepted here. CudaPackage already supplies
-    # `depends_on("cuda", when="+cuda")` with no artificial upper bound, which
-    # is correct for Amber 26.
+    # needed nor accepted here. CudaPackage supplies `depends_on("cuda", when="+cuda")`;
+    # cmake/CudaConfig.cmake accepts 7.5 up to 12.8, and 13.x with cuda-13.patch.
     with when("build_system=cmake"):
+        depends_on("cuda@7.5:13", when="+cuda")
         depends_on("cmake@3.8.1:", type="build")
         depends_on("netcdf-c")
         depends_on("netcdf-fortran")
@@ -307,6 +311,22 @@ class CMakeBuilder(cmake.CMakeBuilder):
             cub_dir = join_path(self.pkg.stage.source_path, "src", "pmemd", "src", "cub")
             if os.path.isdir(cub_dir):
                 shutil.rmtree(cub_dir)
+
+    @run_before("cmake")
+    def fix_cuda13_clock_rate(self):
+        # CUDA 13 removed cudaDeviceProp::clockRate. Ask for the attribute instead, as
+        # Amber's own gpu.cpp does. This is a filter and not part of cuda-13.patch because
+        # the header has CRLF line endings.
+        if self.spec.satisfies("+cuda"):
+            filter_file(
+                r"int compute_perf  = (.*) \* deviceProp\.clockRate;",
+                r"int clock_rate = 0; "
+                r"cudaDeviceGetAttribute( &clock_rate, cudaDevAttrClockRate, current_device ); "
+                r"int compute_perf  = \1 * clock_rate;",
+                join_path(
+                    self.pkg.stage.source_path, "src", "pmemd", "src", "cuda", "CudaWrapper.h"
+                ),
+            )
 
     def cmake_args(self):
         spec = self.spec
