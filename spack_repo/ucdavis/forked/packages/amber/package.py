@@ -117,6 +117,23 @@ class Amber(CMakePackage, Package, CudaPackage):
     # Workaround to use NVIDIA compilers to build the bundled Boost
     patch("nvhpc-boost.patch", when="@18:20 %nvhpc")
 
+    # Upstream bugfix updates for the pmemd 26 distribution, in order. Updates 4 and 6 fix
+    # correctness bugs in pmemd.cuda. Update 4 is 116 MB because it adds test data.
+    for num, checksum in (
+        ("1", "51314b5cb6af4678979a153d57dc61fef2eaa4fba4031da1301e84721839ae9c"),
+        ("2", "9256c539d0849a99a44049913e0ba6a86f4f7f652f9b5aa211a727a3838b61a9"),
+        ("3", "999ad601b7a767420f09bb43777b95a90b628adca44c41478b6c945dffd2abc1"),
+        ("4", "df7974d5269b53231e88c987448453739a518c61cc8a5cee03453292244b6a41"),
+        ("5", "02da8146cc347c8f42fb95bcc4b36a2ca2ff09b1179133d4215a206e87659a0e"),
+        ("6", "b460e42afe7c8abb8bf7bde029f467eed8683923923c56eaeaf3bcc7791b2cd4"),
+    ):
+        patch(
+            "https://ambermd.org/bugfixes/pmemd/26.0/update.{0}".format(num),
+            sha256=checksum,
+            level=0,
+            when="@26",
+        )
+
     # Amber 26 stops at configure time for CUDA >= 12.9. Add a CUDA 13 branch to the GPU
     # target selection (SM7.5 and newer, C++17). See also CMakeBuilder.fix_cuda13_clock_rate.
     patch("cuda-13.patch", when="@26 +cuda")
