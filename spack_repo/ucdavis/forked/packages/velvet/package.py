@@ -51,7 +51,8 @@ class Velvet(MakefilePackage):
     variant("openmp", default=False, description="Enable multithreading")
     variant("single_cov_cat", default=False, description="Per-library coverage")
 
-    depends_on("c")
+    # ucdavis: was untyped (build+link), which made the compiler a link dependency.
+    depends_on("c", type="build")
 
     depends_on("zlib-api")
 

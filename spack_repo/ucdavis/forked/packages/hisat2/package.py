@@ -47,7 +47,9 @@ class Hisat2(MakefilePackage):
     depends_on("sra-tools", when="+sra")
     depends_on("ncbi-vdb", when="+sra")
 
-    depends_on("cxx")
+    # ucdavis: was untyped (build+link), which made the compiler a link dependency and
+    # hisat2 unsolvable with gcc 13.5.0 while compiler mixing is off.
+    depends_on("cxx", type="build")
 
     # patch to get SRA working
     patch("sra.patch", when="+sra")
