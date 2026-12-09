@@ -17,7 +17,12 @@ class PyQuast(PythonPackage):
 
     license("GPL-2.0-only")
 
-    version("5.3.0", sha256="ac9dba03ef9d0a51d7a9e2c56826104e78f340f6263a3ad393648442debc74ec")
+    # 5.3.0 is not on PyPI; this is the GitHub release tarball.
+    version(
+        "5.3.0",
+        sha256="ac9dba03ef9d0a51d7a9e2c56826104e78f340f6263a3ad393648442debc74ec",
+        url="https://github.com/ablab/quast/releases/download/quast_5.3.0/quast-5.3.0.tar.gz",
+    )
     version("5.2.0", sha256="23649fbd93253c6da982c0b67d719f9262461deecdc6dffbd690b75dfd790ad7")
     version("5.0.2", sha256="cdb8f83e20cc38f218ff7172b454280fcb1c7e2dff74e1f8618cacc53d46b48e")          
     version("5.0.1", sha256="b1e4443b6598b01faaefddfc0f06fb270414ed4bdaffd0ad9aa420bc0d07d8ad")          
@@ -29,12 +34,14 @@ class PyQuast(PythonPackage):
     depends_on("c", type="build")  # generated
     depends_on("cxx", type="build")  # generated
 
-    depends_on("boost@1.56.0")
+    # Boost was only for the bundled E-MEM aligner in 4.x ("tested with 1.56.0"). 5.x uses
+    # minimap2 and has no Boost code.
+    depends_on("boost@1.56.0:", when="@:4")
 
     # TODO: replace this with an explicit list of components of Boost,
     # for instance depends_on('boost +filesystem')
     # See https://github.com/spack/spack/pull/22303 for reference
-    depends_on(Boost.with_default_variants)
+    depends_on(Boost.with_default_variants, when="@:4")
     depends_on("perl@5.6.0:", type=("build", "run"))
     depends_on("python@2.5:,3.3:", type=("build", "run"))
     depends_on("py-setuptools", type="build")
