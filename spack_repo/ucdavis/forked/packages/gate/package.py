@@ -4,6 +4,7 @@
 
 # UC Davis fork of builtin @ v2026.10.0: adds Gate 8.2 (non-threaded geant4@:10.5) with a
 # Slurm cluster-tools patch; the jobsplitter platform patch only applies to 9.0+.
+# Gate up to 9.1 is compiled as C++17 when root needs it (see patch()).
 
 from spack_repo.builtin.build_systems.cmake import CMakePackage
 
@@ -62,6 +63,33 @@ class Gate(CMakePackage):
     patch("cluster_tools_jobsplitter_Makefile.patch")
     patch("cluster_tools_jobsplitter_platform.patch", when="@9.0:")
     patch("slurm-support-v8.2.patch", when="@8.2")
+
+    def patch(self):
+        # Gate up to 9.1 compiles as C++11 or C++14: 8.2 appends -std=c++11 itself, and
+        # 9.x takes the flag from the Geant4 use-file. root 6.30 and newer refuses anything
+        # below C++17, so compile Gate as C++17 with such a root.
+        if self.spec.satisfies("@:9.1 ^root@6.30:"):
+            filter_file(
+                r"^INCLUDE\(\$\{Geant4_USE_FILE\}\)$",
+                'INCLUDE(${Geant4_USE_FILE})\n'
+                'SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")',
+                "CMakeLists.txt",
+            )
+            filter_file(r'-std=c\+\+11"\)', '-std=c++17")', "CMakeLists.txt")
+
+        # The IAEA phase-space code defines min and max as macros, which breaks std::min
+        # and std::max in newer root headers (TH1.h). They are used once; rename them.
+        if self.spec.satisfies("@:9.1"):
+            filter_file(
+                r"^#define (min|max)\(a,b\)",
+                r"#define iaea_\1(a,b)",
+                "source/general/include/GateIAEAUtilities.h",
+            )
+            filter_file(
+                r"\(IAEA_Float\) max\(",
+                "(IAEA_Float) iaea_max(",
+                "source/general/src/GateIAEAPhsp.cc",
+            )
 
     def cmake_args(self):
         args = []
