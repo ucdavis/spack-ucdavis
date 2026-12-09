@@ -75,6 +75,12 @@ packages:
   cairo:
     require: +X +ft +fc +pdf +png +gobject
 
+  diamond:
+    # 2.0.x does not compile with gcc 13 (missing <cstdint>). Without this the solver picks
+    # 2.0.15 for dependents with no version bound, because 2.1 defaults to +blast and costs
+    # more builds.
+    prefer: ['@2.1:']
+
   cuda:
     # Strong preference (ranks above reuse): unpinned +cuda builds get 13.0.2 even while other
     # cuda versions are installed; an explicit ^cuda@X in a spec still wins. A version:
