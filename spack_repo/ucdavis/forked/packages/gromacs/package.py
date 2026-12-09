@@ -626,6 +626,12 @@ class CMakeBuilder(cmake.CMakeBuilder):
 
         if self.spec.satisfies("+cuda"):
             options.append("-DCUDA_TOOLKIT_ROOT_DIR:STRING=" + self.spec["cuda"].prefix)
+            # ucdavis: since CUDA 12.8 nvcc gives templated __global__ kernels internal linkage
+            # by default. GROMACS up to 2024 instantiates its kernels in one file and uses them
+            # from another, so libgromacs then fails to link (undefined nbnxn_kernel_prune_cuda,
+            # pme_spline_and_spread_kernel, ...).
+            if self.spec.satisfies("@:2024 ^cuda@12.8:"):
+                options.append("-DCUDA_NVCC_FLAGS:STRING=-static-global-template-stub=false")
             if not self.spec.satisfies("cuda_arch=none"):
                 cuda_arch = self.spec.variants["cuda_arch"].value
                 options.append(f"-DGMX_CUDA_TARGET_SM:STRING={';'.join(cuda_arch)}")
