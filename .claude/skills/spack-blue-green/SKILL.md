@@ -169,8 +169,12 @@ concretize") and never leave placeholders such as `<env>` or `<pkg>` in them.
 - Put the steps in the order they must run, one command per line, the whole sequence every time (do
   not say "the usual deploy").
 - Several packages go on one `deconcretize` line. Add `-a` when a name matches more than one concrete
-  spec in the lockfile (check the lockfile; `plink`, `amber`, `gdl`, `gate` and `velvet` do today), and
-  `-y` so it does not stop to ask.
+  spec in the lockfile (check the lockfile; `plink`, `amber`, `gdl`, `gate` and `velvet` do today).
+- Never add a flag that answers a confirmation prompt for the user: no `-y`, `--yes`,
+  `--yes-to-all` or `--force`, and no piping `yes` into a command. Junior admins run these
+  blocks, and the prompt (which lists the specs about to be deconcretized, uninstalled or
+  removed) is their chance to check the command does what they expect. If a command will stop
+  to ask, say so after the block and say what the list it shows should contain.
 - Name the specs on the `install` line whenever the work is about particular packages:
   `spack -e env/main install gate plink@1.9.2`, not a bare `spack -e env/main install`. A bare install
   walks every uninstalled root, so the user waits for all the unrelated failing specs to fail again
@@ -191,7 +195,7 @@ For example, after recipe changes to gate and plink:
 cd /cvmfs/hpc.ucdavis.edu/sw/spack-blue
 git -C spack-ucdavis push origin v1-migrate
 spack repo update ucdavis
-spack -e env/main deconcretize -y -a gate plink@1.9-beta7.7
+spack -e env/main deconcretize -a gate plink@1.9-beta7.7
 spack -e env/main concretize
 spack -e env/main install gate plink@1.9.2
 ```
