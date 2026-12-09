@@ -20,7 +20,12 @@ class Dislin(Package):
     license("LicenseRef-DISLIN-Proprietary", checked_by="tgamblin")
     redistribute(source=False, binary=False)
 
-    version("11.5", sha256="344eade6b409aff41d463f1879d5dec1079ee13d3fccdd097fd7717a947c87dc")
+    # ucdavis: 11.5 is only on dislin.de; the class-level ftp URL serves 11.0 alone.
+    version(
+        "11.5",
+        sha256="344eade6b409aff41d463f1879d5dec1079ee13d3fccdd097fd7717a947c87dc",
+        url="https://www.dislin.de/downloads/linux/i586_64/dislin-11.5.linux.i586_64.tar.gz",
+    )
     version("11.0", sha256="13d28188924e0b0b803d72aa4b48be4067e98e890701b0aa6f54a11c7d34dd10")
 
     depends_on("motif")
@@ -60,7 +65,8 @@ class Dislin(Package):
         env.prepend_path("LD_LIBRARY_PATH", self.prefix)
 
     def install(self, spec, prefix):
-        install = Executable("./INSTALL")
-        install()
+        # ucdavis: do not name this "install": that shadows Spack's install() used below.
+        dislin_install = Executable("./INSTALL")
+        dislin_install()
         with working_dir("examples"):
             install("dislin_d.h", prefix)
