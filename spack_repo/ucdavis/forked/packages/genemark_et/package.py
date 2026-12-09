@@ -36,7 +36,10 @@ class GenemarkEt(Package):
     depends_on("perl-logger-simple", when="@:4.46", type=("build", "run"))
     depends_on("perl-mce", when="@4.65:", type=("build", "run"))
     depends_on("perl-thread-queue", when="@4.65:", type=("build", "run"))
-    depends_on("perl-threads", when="@4.65:", type=("build", "run"))
+    # threads is a core module of any perl built with ithreads. CPAN threads 2.21
+    # (perl-threads) no longer compiles against perl 5.36 and newer (PL_no_mem is gone),
+    # and would shadow the newer core module if it did.
+    depends_on("perl+threads", when="@4.65:", type=("build", "run"))
 
     def url_for_version(self, version):
         if version >= Version("4.65"):
