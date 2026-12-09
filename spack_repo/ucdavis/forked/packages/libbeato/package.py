@@ -17,7 +17,10 @@ class Libbeato(AutotoolsPackage):
 
     license("GPL-3.0-or-later")
 
-    version("master", branch="master")
+    # Upstream master is broken since 5be49be (2019): a clang-format pass sorted the
+    # includes, so beato/*.c include their headers before jkweb/common.h. 0c30432 is the
+    # last commit before it, and the one production pinned.
+    version("master", commit="0c30432af9c7e1e09ba065ad3b2bc042baa54dc2")
 
     depends_on("c", type="build")  # generated
 
