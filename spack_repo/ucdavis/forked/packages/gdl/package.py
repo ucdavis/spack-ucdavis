@@ -52,7 +52,8 @@ class Gdl(CMakePackage):
     depends_on("proj@:5", when="+proj")
     depends_on("wxwidgets", when="+wx")
 
-    depends_on("eigen")
+    # ucdavis: the configure check finds Eigen 5 "too old"; it needs a 3.x release.
+    depends_on("eigen@3.2.4:3")
     depends_on("fftw")
     depends_on("gsl")
     depends_on("jpeg")
@@ -88,7 +89,8 @@ class Gdl(CMakePackage):
 
         # GraphicsMagick covers the same features as ImageMagick and
         # only version 6 of ImageMagick is supported (version 7 is packaged)
-        args += ["-DMAGICK=OFF"]
+        # ucdavis: these default to ON and stop configure when the library is absent.
+        args += ["-DMAGICK=OFF", "-DUDUNITS2=OFF", "-DGRIB=OFF", "-DGLPK=OFF", "-DSHAPELIB=OFF"]
 
         if self.spec.satisfies("+graphicsmagick"):
             args += ["-DGRAPHICSMAGICK=ON"]
@@ -116,9 +118,9 @@ class Gdl(CMakePackage):
             args += ["-DLIBPROJ4=OFF"]
 
         if self.spec.satisfies("+python"):
-            args += ["-DPYTHON_MODULE=ON"]
+            args += ["-DPYTHON_MODULE=ON", "-DPYTHON=ON"]
         else:
-            args += ["-DPYTHON_MODULE=OFF"]
+            args += ["-DPYTHON_MODULE=OFF", "-DPYTHON=OFF"]
 
         if self.spec.satisfies("+wx"):
             args += ["-DWXWIDGETS=ON"]
