@@ -19,4 +19,4 @@ cp -r "$builtin" "$ours/forked/packages/$dir"
 find "$ours/forked/packages/$dir" -name __pycache__ -prune -exec rm -rf {} +
 tag=$(git -C "$deploy/repos/builtin-root" describe --tags --always 2>/dev/null || echo unknown)
 echo "forked $dir from builtin ($tag) to $ours/forked/packages/$dir"
-echo "next: commit this unmodified copy first, then make changes in a second commit"
+echo "next: commit this unmodified copy as its own commit (when the user asks for commits), then commit the edits separately; see references/packages.md"

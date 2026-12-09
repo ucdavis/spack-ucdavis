@@ -56,9 +56,25 @@ scripts/fork-package.sh <name>
 ```
 
 It copies the recipe directory from the deployed builtin tree into
-`spack_repo/ucdavis/forked/packages/`, and refuses if we already have the package. Commit the untouched
-copy first and the change second, so the diff against upstream stays readable and the fork can be
-dropped when upstream catches up.
+`spack_repo/ucdavis/forked/packages/`, and refuses if we already have the package.
+
+A fork goes into git as two commits:
+
+1. **The copy.** Right after the script runs and before any edit, commit the new directory as it is:
+   `git add spack_repo/ucdavis/forked/packages/<name>` and a message like
+   `forked: copy <name> from builtin v2026.10.0 unchanged`. This commit is a byte-for-byte copy of
+   builtin and changes no behaviour.
+2. **The change.** Edit the recipe, then commit again. `git show` on this commit is then exactly our
+   delta against upstream.
+
+With one commit, the whole recipe shows up as added lines and our few changed lines cannot be told
+from upstream's. The two-commit history is what lets us see later what we changed, port it to a newer
+builtin, or drop the fork when upstream catches up.
+
+Commits happen only when the user asks, so in practice: if the user has not asked yet, keep working
+and commit both at the end. To do that, move the edited files aside, copy the recipe directory from
+the builtin tree again so the fork directory is pristine, commit it, move the edited files back and
+commit those. Say in the report that the fork is two commits and why.
 
 After forking, the package's namespace changes from `builtin` to `ucdavis.forked`. Existing concrete
 specs keep pointing at `builtin` until they are deconcretized (see below).
