@@ -359,6 +359,11 @@ class Gromacs(CMakePackage, CudaPackage):
     depends_on("hwloc", when="+hwloc@2019:")
 
     depends_on("cp2k@8.1:", when="+cp2k")
+    # ucdavis: libcp2k must match GROMACS in MPI. Without this the solver gives an MPI GROMACS a
+    # serial cp2k (fewer packages to build), which builtin's cp2k cannot even configure: its
+    # cmake_args reads spec["scalapack"], a dependency that exists only with +mpi.
+    depends_on("cp2k+mpi", when="+cp2k+mpi")
+    depends_on("cp2k~mpi", when="+cp2k~mpi")
 
     depends_on("nvhpc", when="+cufftmp")
     depends_on("nvhpc", when="+nvshmem")
