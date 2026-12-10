@@ -1,0 +1,28 @@
+disorder.c is compiled as C by the automake build that autoconf.patch adds (the
+upstream Makefile compiled it with $(CXX)), but disorder.h has no C linkage
+guard. FastaHack.cpp therefore references the C++-mangled
+shannon_H(char*, long long), which no object defines, and linking the fastahack
+binary fails. Declare the libdisorder API with C linkage for C++ callers.
+
+--- a/disorder.h
++++ b/disorder.h
+@@ -24,6 +24,10 @@
+ #ifndef __DISORDER_H_
+ #define __DISORDER_H_
+ 
++#ifdef __cplusplus
++extern "C" {
++#endif
++
+ /** Max number of bytes (i.e., tokens) */
+ #define LIBDO_MAX_BYTES      256
+ 
+@@ -59,4 +63,8 @@
+ /** Returns the ratio of entropy to maxentropy */
+ float    get_entropy_ratio(void);
+ 
++#ifdef __cplusplus
++}
++#endif
++
+ #endif

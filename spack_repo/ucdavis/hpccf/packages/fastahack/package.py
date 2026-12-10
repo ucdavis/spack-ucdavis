@@ -26,6 +26,14 @@ class Fastahack(AutotoolsPackage):
     depends_on("m4", type="build")
 
     patch("autoconf.patch", when="@1.0.0")
+    # autoconf.patch builds disorder.c as C (upstream's Makefile used the C++ compiler), so
+    # disorder.h needs C linkage for FastaHack.cpp to find shannon_H.
+    patch("disorder-extern-c.patch", when="@1.0.0")
+
+    def configure_args(self):
+        # configure.ac from autoconf.patch sets CXXFLAGS to only what is passed in; these are
+        # the upstream Makefile's flags.
+        return ["CXXFLAGS=-O3 -D_FILE_OFFSET_BITS=64"]
 
     def autoreconf(self, spec, prefix):
         autoreconf("--install", "--verbose", "--force")
