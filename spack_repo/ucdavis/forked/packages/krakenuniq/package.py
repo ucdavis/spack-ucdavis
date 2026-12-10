@@ -29,14 +29,31 @@ class Krakenuniq(Package):
     variant("jellyfish", default=False, description="Install jellyfish v1.1.")
 
     depends_on("cxx", type="build")  # generated
+    # ucdavis: install_krakenuniq.sh runs make; the system make 4.3 cannot read Spack's fifo
+    # jobserver ("invalid --jobserver-auth string").
+    depends_on("gmake", type="build")
 
     depends_on("bzip2")
     depends_on("zlib-api")
     depends_on("wget", when="+jellyfish")
 
+    def patch(self):
+        # ucdavis: gcc 13 no longer includes <cstdint> through other standard headers.
+        if self.spec.satisfies("@1.0.4"):
+            filter_file(
+                "#include<vector>", "#include<cstdint>\n#include<vector>", "src/uid_mapping.hpp",
+                string=True,
+            )
+            filter_file(
+                "#include<map>", "#include<cstdint>\n#include<map>", "src/report-cols.hpp",
+                string=True,
+            )
+
     def install(self, spec, prefix):
         local_script = which("./install_krakenuniq.sh", required=True)
+        # ucdavis: -C skips "make clean", which the script runs in the same make call as
+        # "install" and which deletes objects mid-build under a parallel jobserver.
+        args = ["-C"] if self.spec.satisfies("@1.0.4") else []
         if self.spec.satisfies("+jellyfish"):
-            local_script("-j", prefix.bin)
-        else:
-            local_script(prefix.bin)
+            args.append("-j")
+        local_script(*args, prefix.bin)
