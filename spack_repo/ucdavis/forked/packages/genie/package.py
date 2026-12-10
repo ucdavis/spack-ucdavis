@@ -117,7 +117,9 @@ class Genie(Package):
     def _configure_args(self, spec, prefix):
         args = [
             "--prefix=" + prefix,
-            "--with-compiler=" + os.environ["CC"],
+            # ucdavis: was os.environ["CC"], which Spack does not set for a package that depends
+            # on cxx only. GENIE has no C sources.
+            "--with-compiler=" + os.environ["CXX"],
             "--with-libxml2-inc={0}{1}libxml2".format(spec["libxml2"].prefix.include, os.sep),
             "--with-libxml2-lib=" + spec["libxml2"].prefix.lib,
             "--with-log4cpp-inc=" + spec["log4cpp"].prefix.include,
