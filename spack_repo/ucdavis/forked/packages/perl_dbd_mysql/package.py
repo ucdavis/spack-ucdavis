@@ -49,5 +49,8 @@ class PerlDbdMysql(PerlPackage):
 
     def configure_args(self):
         # Work around mysql_config providing incorrect linker args
-        mysql = self.spec["mysql-client"].prefix
+        # ucdavis: take the paths from the direct mysql dependency. The "mysql-client" virtual
+        # can be provided by another node (the site requires the system mariadb for it), whose
+        # prefix has no mysql.h in include/ and no MySQL 8 client library.
+        mysql = self.spec["mysql"].prefix
         return [f"--cflags=-I{mysql.include}", f"--libs=-L{mysql.lib} -lmysqlclient"]
