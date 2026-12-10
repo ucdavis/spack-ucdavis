@@ -48,6 +48,11 @@ class Maker(Package):
     patch("mpi.patch")
     patch("MpiChunk.patch")
 
+    # UC Davis fork of builtin @ v2026.10.0: `perl Build install` compiles the MPI binding with
+    # Inline::C, which runs plain `make`. Without this the system make is used, and GNU Make
+    # older than 4.4 aborts on the fifo job server that Spack passes down in MAKEFLAGS.
+    depends_on("gmake@4.4:", type="build")
+
     depends_on("perl", type=("build", "run"))
     depends_on("perl-module-build", type="build")
     depends_on("perl-dbi", type=("build", "run"))
