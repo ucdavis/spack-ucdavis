@@ -262,8 +262,27 @@ class Octopus(cmake.CMakePackage, autotools.AutotoolsPackage, CudaPackage):
             out = exe(output=str.split, error=str.split)
             check_outputs(expected, out)
 
+    # ucdavis: CUDA 13 no longer ships libnvToolsExt (NVTX is header-only, under nvtx3/) and
+    # cuCtxCreate takes a fourth argument, the context-creation parameters.
+    def patch(self):
+        if self.spec.satisfies("@16: +cuda ^cuda@13:"):
+            filter_file("CUDA::nvToolsExt", "CUDA::nvtx3", "src/basic/CMakeLists.txt", string=True)
+            filter_file(
+                "#include <nvToolsExt.h>",
+                "#include <nvtx3/nvToolsExt.h>",
+                "src/basic/nvtx_low.cc",
+                string=True,
+            )
+            filter_file(
+                "cuCtxCreate(*context, 0, **device)",
+                "cuCtxCreate(*context, NULL, 0, **device)",
+                "src/basic/cuda_low.cc",
+                string=True,
+            )
+
 
 class CMakeBuilder(cmake.CMakeBuilder):
+
     def invert_bool_variant(self, cmake_var, variant):
         """
         Octopus will search for all optional dependencies by default.
