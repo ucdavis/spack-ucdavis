@@ -46,6 +46,15 @@ class Masurca(Package):
                 m = join_path("global-1", makefile)
                 filter_file("-minline-all-stringops", "", m)
 
+    def flag_handler(self, name, flags):
+        # ucdavis: the bundled SuperReads, PacBio and MUMmer use uint64_t and friends without
+        # <cstdint>, which gcc 13 no longer includes through other headers. The top-level
+        # Makefile ignores those failures, so the build only dies at the end (bin/masurca
+        # missing).
+        if name == "cxxflags" and self.spec.satisfies("%gcc@13:"):
+            flags.append("-include cstdint")
+        return (flags, None, None)
+
     def setup_build_environment(self, env: EnvironmentModifications) -> None:
         if self.spec.satisfies("@4:"):
             env.set("DEST", self.prefix)
