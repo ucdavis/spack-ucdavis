@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
-# UC Davis fork of builtin @ v2026.10.0: adds 1.3.9 (wfa2-lib/fastahack deps, meson.build
-# fix for libwfa2, installs the helper scripts) and the deprecated 1.1.0 Makefile build.
+# UC Davis fork of builtin @ v2026.10.0: adds 1.3.9 (wfa2-lib, vcflib and simde deps,
+# meson.build fixes, installs the helper scripts) and the deprecated 1.1.0 Makefile build.
 
 from spack_repo.builtin.build_systems.meson import MesonPackage
 
@@ -50,8 +50,11 @@ class Freebayes(MesonPackage):
 
     depends_on("wfa2-lib", when="@1.3.9:")
 
-    # TODO: 2025-02-19: has linker errors and does not compile.
-    depends_on("fastahack", when="@1.3.9:")
+    # 1.3.8 unbundled vcflib, and the release tarball's contrib/fastahack, smithwaterman and
+    # multichoose are empty. libvcflib.a carries fastahack and smithwaterman.
+    depends_on("vcflib", when="@1.3.9:")
+    # contrib/SeqLib/src/ssw.c includes simde/x86/sse2.h
+    depends_on("simde", when="@1.3.9:")
 
     parallel = False
 
@@ -113,7 +116,27 @@ class Freebayes(MesonPackage):
 
     @when("@1.3.9:")
     def patch(self):
-        """With the defaults it looks for liblibwfa2.a"""
+        """With the defaults it looks for liblibwfa2.a and liblibvcflib.a, and for vcflib's
+        headers in /usr/include only."""
 
         # ORIGINAL: wfa2lib_dep = cc.find_library('libwfa2') # need to link for vcflib code
         filter_file(r"^wfa2lib_dep\s+=\s+.*", "wfa2lib_dep = cc.find_library('wfa2')", "meson.build")
+        # ORIGINAL: vcflib_dep = cc.find_library('libvcflib', required: false)
+        filter_file(r"^vcflib_dep\s+=\s+.*", "vcflib_dep = cc.find_library('vcflib')", "meson.build")
+        filter_file(
+            "/usr/include/vcflib", self.spec["vcflib"].prefix.include.vcflib, "meson.build", string=True
+        )
+        # fastahack and smithwaterman are compiled into libvcflib.a; there are no separate
+        # libraries to find.
+        filter_file(
+            "cc.find_library('libfastahack', required: true)",
+            "dependency('', required: false)",
+            "meson.build",
+            string=True,
+        )
+        filter_file(
+            "cc.find_library('libsmithwaterman')",
+            "dependency('', required: false)",
+            "meson.build",
+            string=True,
+        )
