@@ -45,7 +45,12 @@ if { [module-info mode load] } {
     }
 }
 
-source-sh bash $root/share/spack/setup-env.sh
+# Not during a scan evaluation (module spider, extra specifier searches):
+# source-sh really runs setup-env.sh there, which costs seconds per spack
+# module and advertises spack's own share/spack/modules path to spider.
+if { ![module-info mode scan] } {
+    source-sh bash $root/share/spack/setup-env.sh
+}
 
 if { [module-info usergroups "software-user" ] } {
     chdir $workdir
