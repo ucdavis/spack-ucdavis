@@ -101,6 +101,15 @@ class Atlas(Package):
         # disabling of CPU throttling in a way that ATLAS actually
         # understands.
         filter_file(r"^\s+if \(thrchk\) exit\(1\);", "if (0) exit(1);", "CONFIG/src/config.c")
+        # ucdavis: the compiler probe compares the full path of the compiler against "gcc" where
+        # it means the basename, so it does not recognise Spack's wrapper ("UNKNOWN COMPILER ...
+        # for ICC: you must also supply flags!") and writes no Make.inc.
+        filter_file(
+            "if (!strcmp(p->comp, ucomp))",
+            "if (!strcmp(dcomp, ucomp))",
+            "CONFIG/src/probe_comp.c",
+            string=True,
+        )
         # TODO: investigate a better way to add the check back in
         # TODO: using, say, MSRs.  Or move this to a variant.
 
@@ -131,6 +140,11 @@ class Atlas(Package):
         # Lapack resource to provide full lapack build. Note that
         # ATLAS only provides a few LAPACK routines natively.
         options.append(f"--with-netlib-lapack-tarfile={self.stage[1].archive_file}")
+
+        # ucdavis: configure aborts when the build host scales its CPU frequency ("Aborting due
+        # to throttling"), and the filter_file above no longer matches the source. This is
+        # ATLAS's own switch to build anyway; the timings, and so the tuning, are less reliable.
+        options.append("--cripple-atlas-performance")
 
         with working_dir("spack-build", create=True):
             configure = Executable("../configure")
