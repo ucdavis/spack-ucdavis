@@ -30,10 +30,15 @@ if { [module-info mode load] && [info exists env(deprecate_on)] } {
 
 {% block footer %}
 
-try {
-    set user_email [exec -ignorestderr /usr/bin/grep --color=never -Po "^$env(USER):.*\<\\K.*?(?=\>)" /etc/passwd]
-} on error {e} {
-    set user_email ""
+# Look the address up on a real load only: every other evaluation (spider and
+# other scans, whatis, display, unload) would launch grep once per modulefile.
+set user_email ""
+if [module-info mode load] {
+    try {
+        set user_email [exec -ignorestderr /usr/bin/grep --color=never -Po "^$env(USER):.*\<\\K.*?(?=\>)" /etc/passwd]
+    } on error {e} {
+        set user_email ""
+    }
 }
 setenv USER_EMAIL $user_email
 
