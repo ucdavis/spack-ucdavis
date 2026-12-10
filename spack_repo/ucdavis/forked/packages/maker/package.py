@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
 import os
+import shutil
 
 from spack_repo.builtin.build_systems.generic import Package
 
@@ -85,6 +86,10 @@ class Maker(Package):
         perl = which("perl", required=True)
         rm = which("rm", required=True)
         with working_dir("src"):
+            # The tarball ships the author's Module::Build state in src/_build, with their own
+            # install_base (/data/home/apache/...). MAKER's Build.pm prefers that stored value
+            # over --install_base, so the install would go there. Start from a clean state.
+            shutil.rmtree("_build", ignore_errors=True)
             perl("Build.PL", "--install_base", prefix)
             perl("Build", "install")
 
