@@ -1,0 +1,53 @@
+From f7b4bbbe2ec447ffef02812e9304ff25ec57145d Mon Sep 17 00:00:00 2001
+From: Xavier Delaruelle <xavier.delaruelle@cea.fr>
+Date: Mon, 7 Dec 2026 06:52:22 +0100
+Subject: [PATCH] Fix and speed up record of elements defined by modulefiles
+
+During a scan evaluation, a module was appended to the list of modules
+defining an element with "dict with". This command unpacks every key of
+the dictionary into a variable of the calling procedure, then writes
+them all back.
+
+Elements named like a variable of this procedure were mishandled. When
+several modulefiles of a modulepath defined an element named "name" or
+"mod" (variant name, conflict mod, setenv mod), only the first one was
+recorded. Other elements defined with the same modulefile command were
+then missed too, as the name of the module to record was overwritten.
+
+Cost of a record was also proportional to the number of elements
+already recorded for the modulepath, which made scan evaluation time
+grow with the square of the number of modulefiles. An extra specifier
+search over 2000 modulefiles defining a dozen environment variables
+each goes from 8.0 to 1.6 seconds.
+
+List of modules is now withdrawn from the dictionary to be updated in
+place, then put back.
+
+Assisted-by: Claude:claude-fable-5-2
+Signed-off-by: Xavier Delaruelle <xavier.delaruelle@cea.fr>
+---
+ tcl/modscan.tcl | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/tcl/modscan.tcl b/tcl/modscan.tcl
+index f8e0f3e5..1c99fb3e 100644
+--- a/tcl/modscan.tcl
++++ b/tcl/modscan.tcl
+@@ -250,8 +250,12 @@ proc recordScanModuleElt {name args} {
+       if {![dict exists $::g_scanModuleElt $modpath $elt $name]} {
+          dict set ::g_scanModuleElt $modpath $elt $name [list $mod]
+       } else {
+-         ##nagelfar ignore Suspicious variable name
+-         dict with ::g_scanModuleElt $modpath $elt {lappend $name $mod}
++         # withdraw list from dict prior appending to it: list is this way
++         # not shared anymore and is updated in place rather than copied
++         set mod_list [dict get $::g_scanModuleElt $modpath $elt $name]
++         dict set ::g_scanModuleElt $modpath $elt $name {}
++         lappend mod_list $mod
++         dict set ::g_scanModuleElt $modpath $elt $name $mod_list
+       }
+       reportDebug "Module $mod defines $elt:$name"
+    }
+-- 
+2.34.1
+

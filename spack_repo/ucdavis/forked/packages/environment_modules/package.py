@@ -5,7 +5,9 @@
 # UC Davis fork of builtin @ v2026.10.0: adds the etcdir variant (keep the site config scripts
 # outside the prefix, e.g. /etc/environment-modules, and stop `make install` writing there),
 # always passes --enable-conflict-unload on 5.5+, and defaults new-features to off so the
-# module command behaves like production (new-features also turns on abort_on_error).
+# module command behaves like production (new-features also turns on abort_on_error). Carries
+# upstream commit f7b4bbbe (unreleased, due in 5.8.0) so `module spider` scan time is no longer
+# quadratic in the number of modulefiles; drop the patch once 5.8.0 is the installed version.
 
 
 from spack_repo.builtin.build_systems.generic import Package
@@ -87,6 +89,9 @@ class EnvironmentModules(Package):
         description="Directory for the executable configuration scripts",
         when="@4.1:",
     )
+
+    # upstream f7b4bbbe: quadratic scan evaluation (module spider), fixed in 5.8.0
+    patch("scan-record-speedup.patch", when="@5.7.0")
 
     depends_on("c", type="build")  # generated
 
