@@ -262,8 +262,9 @@ class Octopus(cmake.CMakePackage, autotools.AutotoolsPackage, CudaPackage):
             out = exe(output=str.split, error=str.split)
             check_outputs(expected, out)
 
-    # ucdavis: CUDA 13 no longer ships libnvToolsExt (NVTX is header-only, under nvtx3/) and
-    # cuCtxCreate takes a fourth argument, the context-creation parameters.
+    # ucdavis: CUDA 13 no longer ships libnvToolsExt (NVTX is header-only, under nvtx3/),
+    # cuCtxCreate takes a fourth argument (the context-creation parameters), and cuFFT dropped
+    # two error codes that the error-message switch names.
     def patch(self):
         if self.spec.satisfies("@16: +cuda ^cuda@13:"):
             filter_file("CUDA::nvToolsExt", "CUDA::nvtx3", "src/basic/CMakeLists.txt", string=True)
@@ -277,6 +278,18 @@ class Octopus(cmake.CMakePackage, autotools.AutotoolsPackage, CudaPackage):
                 "cuCtxCreate(*context, 0, **device)",
                 "cuCtxCreate(*context, NULL, 0, **device)",
                 "src/basic/cuda_low.cc",
+                string=True,
+            )
+            filter_file(
+                "case CUFFT_INCOMPLETE_PARAMETER_LIST:",
+                "case static_cast<cufftResult>(0xA):",
+                "src/math/cufft.cc",
+                string=True,
+            )
+            filter_file(
+                "case CUFFT_PARSE_ERROR:",
+                "case static_cast<cufftResult>(0xC):",
+                "src/math/cufft.cc",
                 string=True,
             )
 
