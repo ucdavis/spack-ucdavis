@@ -32,6 +32,15 @@ class Mash(AutotoolsPackage):
     depends_on("gsl")
 
     def patch(self):
+        # ucdavis: gcc 13 needs <cstdint> for uint64_t (upstream PR 192, unmerged). Builtin
+        # attempts this only inside the aarch64 branch below, by calling the patch() directive
+        # from this method.
+        filter_file(
+            '#include "version.h"',
+            '#include "version.h"\n#include <cstdint>',
+            "src/mash/Command.cpp",
+            string=True,
+        )
         if self.spec.satisfies("target=aarch64:"):
             filter_file(
                 "CXXFLAGS += -include src/mash/memcpyLink.h -Wl,--wrap=memcpy",
@@ -40,13 +49,6 @@ class Mash(AutotoolsPackage):
                 string=True,
             )
             filter_file("CFLAGS += -include src/mash/memcpyLink.h", "", "Makefile.in", string=True)
-
-            # Fix missing <cstdint> include needed by newer GCC/libstdc++
-            if self.spec.satisfies("%gcc@12:"):
-                patch(
-                    "https://patch-diff.githubusercontent.com/raw/marbl/Mash/pull/192.patch?full_index=1",
-                    sha256sum="b5a44b078fdf15cda8a535b30b209252ab8f9aff9fcbeb10edf2aa4a2d7d32eb",
-                )
 
     def configure_args(self):
         args = []
