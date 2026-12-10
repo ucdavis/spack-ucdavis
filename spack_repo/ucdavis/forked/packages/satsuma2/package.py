@@ -29,6 +29,14 @@ class Satsuma2(CMakePackage):
         filter_file(
             "(^#include <unistd.h>$)", "\\1\n#include <memory>", "analysis/SatsumaSynteny2.cc"
         )
+        # ucdavis: gcc 13 no longer includes <cstdint> through other standard headers.
+        filter_file("(^#include <string>$)", "#include <cstdint>\n\\1", "analysis/SequenceMatch.h")
 
     def install(self, spec, prefix):
         install_tree(join_path(self.build_directory, "bin"), prefix.bin)
+        # ucdavis: SatsumaSynteny2 runs $SATSUMA2_PATH/satsuma_run.sh and stops if the variable
+        # is unset; the script is in the source bin/, not the build bin/.
+        install(join_path(self.stage.source_path, "bin", "satsuma_run.sh"), prefix.bin)
+
+    def setup_run_environment(self, env: EnvironmentModifications) -> None:
+        env.set("SATSUMA2_PATH", self.prefix.bin)
