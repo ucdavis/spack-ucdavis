@@ -147,7 +147,11 @@ class Atlas(Package):
         options.append("--cripple-atlas-performance")
 
         with working_dir("spack-build", create=True):
-            configure = Executable("../configure")
+            # ucdavis: call configure by absolute path. Spack runs a relative "../configure" as
+            # "./../configure", which ATLAS's configure does not recognise as relative, so it
+            # records SRCdir = ./../ and make fails one directory down ("No rule to make target
+            # '..//bin/atlas_tee.c'").
+            configure = Executable(join_path(self.stage.source_path, "configure"))
             configure(f"--prefix={prefix}", *options)
             make()
             make("check")
