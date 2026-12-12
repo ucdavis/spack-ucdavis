@@ -1,0 +1,112 @@
+Fix via chain of spider when modules share a name in several modulepaths
+
+Not upstream (checked main on 2026-12-11). Written for UC Davis HPC.
+
+During spider, the module enabling a modulepath and the modulepath this
+module is located in were recorded per module name. In a compiler/MPI
+hierarchy the same name (openmpi/5.0.10) exists in several modulepaths, so
+the records of one overwrote the other and a wrong via chain was reported,
+for instance "via intel-oneapi-compilers/2025.2.1 > openmpi/5.0.10" on the
+modulepath enabled by the openmpi/5.0.10 of the Core modulepath. The use
+record was also added to the loaded-module structure, so a loaded module
+was reported as the via of a modulepath enabled by another module of the
+same name.
+
+Via information collected by spider is now recorded per enabled
+modulepath, apart from the records of loaded modules.
+
+--- a/tcl/modfind.tcl.in
++++ b/tcl/modfind.tcl.in
+@@ -2029,9 +2029,13 @@
+ 
+ proc getViaListModuleForModulepath {modpath} {
+    set via_list {}
+-   while {[string length [set via [getViaModuleForModulepath $modpath]]]} {
++   while {1} {
++      lassign [getViaModuleAndModulepathForModulepath $modpath] via\
++         new_modpath
++      if {![string length $via]} {
++         break
++      }
+       lappend via_list $via
+-      set new_modpath [getViaModuleModulepath $via]
+       # stop if via is enabling its own modulepath
+       if {$modpath eq $new_modpath} {
+          break
+@@ -2041,40 +2045,28 @@
+    return [lreverse $via_list]
+ }
+ 
+-proc getViaModuleForModulepath {modpath} {
++# Return module enabling given modulepath and the modulepath this module is
++# located in. Several modules may share the same name in different
++# modulepaths, so the location of via module cannot be guessed from its name.
++proc getViaModuleAndModulepathForModulepath {modpath} {
+    lassign [getAllLoadedModuleUsingModulepath $modpath] via
+-   if {![string length $via] && $modpath ni [getModulePathList]} {
++   if {[string length $via]} {
++      return [list $via [getModulepathFromLoadedOrLoadingModule $via]]
++   } elseif {$modpath ni [getModulePathList]} {
+       # get via information collected from spider processing
+-      set via [getModuleUsingModulepath $modpath]
++      return [getViaModuleOfModulepath $modpath]
+    }
+-   return $via
+ }
+ 
+-proc getModuleUsingModulepath {modpath} {
+-   foreach mod [array names ::g_loadedModuleUse] {
+-      # no need to resolve variable reference in used path as this resolution
+-      # as already been performed when recording in global structure during
+-      # spider processing
+-      if {$modpath in $::g_loadedModuleUse($mod)} {
+-         return $mod
+-      }
+-   }
+-}
+-
+-proc setViaModuleModulepath {mod modpath} {
++proc setViaModuleOfModulepath {modpath via_mod via_modpath} {
+    # global array only used during spider, no need to integrate into push/pop
+    # restore mechanisms
+-   set ::g_viaModuleModulepath($mod) $modpath
++   set ::g_viaModuleOfModulepath($modpath) [list $via_mod $via_modpath]
+ }
+ 
+-proc getViaModuleModulepath {mod} {
+-   # get modulepath of via module if loaded
+-   if {[isModuleLoaded $mod]} {
+-      return [getModulepathFromLoadedOrLoadingModule $mod]
+-   }
+-   # otherwise return via modulepath collected during spider processing
+-   if {[info exists ::g_viaModuleModulepath($mod)]} {
+-      return $::g_viaModuleModulepath($mod)
++proc getViaModuleOfModulepath {modpath} {
++   if {[info exists ::g_viaModuleOfModulepath($modpath)]} {
++      return $::g_viaModuleOfModulepath($modpath)
+    }
+ }
+ 
+--- a/tcl/subcmd.tcl.in
++++ b/tcl/subcmd.tcl.in
+@@ -3142,8 +3142,7 @@
+          if {[string length $new_modpath] && $new_modpath ni $modpath_list} {
+             lappend modpath_list $new_modpath
+             set via_mod [lindex $from_mod_list 0]
+-            setLoadedUse $via_mod $new_modpath
+-            setViaModuleModulepath $via_mod $modpath
++            setViaModuleOfModulepath $new_modpath $via_mod $modpath
+          }
+       }
+    }
+--- a/testsuite/example/siteconfig.tcl-1
++++ b/testsuite/example/siteconfig.tcl-1
+@@ -779,7 +779,7 @@
+ }
+ 
+ if {[info exists env(TESTSUITE_ENABLE_SITECONFIG_GETVIAMODULEMODULEPATH)]} {
+-    report [string length [getViaModuleModulepath unk]]
++    report [string length [getViaModuleOfModulepath unk]]
+ }
+ 
+ if {[info exists env(TESTSUITE_ENABLE_SITECONFIG_REPLACEFIRSTINSTR)]} {

@@ -92,6 +92,9 @@ class EnvironmentModules(Package):
 
     # upstream f7b4bbbe: quadratic scan evaluation (module spider), fixed in 5.8.0
     patch("scan-record-speedup.patch", when="@5.7.0")
+    # not upstream (2026-12-11): module spider reported a wrong "via" chain when modules of the
+    # same name exist in several modulepaths (openmpi/5.0.10 under Core and under a compiler)
+    patch("spider-via-same-name.patch", when="@5.7.0")
 
     depends_on("c", type="build")  # generated
 
