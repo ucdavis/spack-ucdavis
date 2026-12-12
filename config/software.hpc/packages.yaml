@@ -75,6 +75,13 @@ packages:
   cairo:
     require: +X +ft +fc +pdf +png +gobject
 
+  dbcsr:
+    # dbcsr accepts a single cuda_arch from (35, 37, 60, 70, 80, 90), so the site default 75,86
+    # is not valid for it, and cp2k does not pass its own cuda_arch down. The value only selects
+    # dbcsr's GPU tuning parameters.
+    variants:
+    - cuda_arch=80
+
   diamond:
     # 2.0.x does not compile with gcc 13 (missing <cstdint>). Without this the solver picks
     # 2.0.15 for dependents with no version bound, because 2.1 defaults to +blast and costs
@@ -112,6 +119,10 @@ packages:
     - '+pci +libxml2 +libudev +nvml +cuda'
     - spec: '+cairo'
       when: '%c=gcc'
+
+  hypre:
+    # See sundials: without this, an MPI trilinos was given a non-MPI hypre.
+    prefer: ['+mpi']
 
   mpi:
     require:
@@ -157,10 +168,21 @@ packages:
   squashfs:
     variants: +gzip +lz4 +lzo +xz +zstd
 
+  sundials:
+    # +mpi is already the recipe default, but a default ranks below reuse: with a ~mpi build
+    # installed, the solver gave it to dealii +mpi, whose recipe does not ask its dependencies
+    # for MPI, and the configure step failed (2026-12-10). A preference outranks reuse and still
+    # lets a non-MPI root take ~mpi. The same applies to hypre and trilinos.
+    prefer: ['+mpi']
+
   tbb:
     require:
     - spec: intel-oneapi-tbb
       message: 'tbb: require intel-oneapi-tbb provider'
+
+  trilinos:
+    # See sundials: without this, dealii +mpi was given a non-MPI trilinos.
+    prefer: ['+mpi']
 
   ucx:
     require: '+cma +cuda +dc +dm ~gdrcopy +ib_hw_tm +mlx5_dv +openmp +optimizations +rc +rdmacm +thread_multiple +ucg +ud +verbs'

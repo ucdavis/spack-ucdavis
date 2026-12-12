@@ -7,8 +7,10 @@
       - angsd @0.935
       - aragorn @1.2.41
       - aria2 @1.37
-      - aspect @2.5.0 ^openmpi@5 ^dealii@9.5.1 ~cuda ^fftw ^openblas
-      - aspect @2.5.0 ^mpich@4.3.2 ^dealii@9.5.1 ~cuda ^fftw ^openblas
+      # ^trilinos@13.4.1: unpinned, the solver picks trilinos 13.0.1 (cxxstd=11).
+      # ^boost@:1.88: dealii 9.5.1 asks for the boost_system library, which boost 1.91 does not provide.
+      - aspect @2.5.0 ^openmpi@5 ^dealii@9.5.1 ~cuda ^fftw ^openblas ^trilinos@13.4.1 ^boost@:1.88
+      - aspect @2.5.0 ^mpich@4.3.2 ^dealii@9.5.1 ~cuda ^fftw ^openblas ^trilinos@13.4.1 ^boost@:1.88
       - aspera-cli @3.7.7
       - atlas @3.11.41 threads=pthreads
       - augustus @3.5.0 
@@ -32,7 +34,6 @@
       - braker @2.1.6 ^augustus@3.5
       - busco @5.4.3 ^augustus@3.5 
       - bwa @0.7.17
-        
       - bwtool @1.0
       - canu @2.2
       - cap3 @2015-02-11
@@ -49,13 +50,17 @@
       - code-server @4.96.4
       - corset @1.09
       - coverm @0.8.0
-      - cp2k @2024.1 +cuda cuda_arch=70 ^fftw
-      - cplex @12.10.0
+      - cp2k @2024.1 +cuda +mpi cuda_arch=80 build_system=makefile ^fftw
+      - cp2k @2026.2 +cuda +mpi cuda_arch=80 ^fftw
+      - cplex @12.8.0 # the 12.10.0 installer is not in /cvmfs/spack-mirror
       - cufflinks @2.2.1
-        
       - dashing @1.0.3
       - distangsd @main
-      - dealii @9.5.1 +cuda ^fftw
+      #- dealii @9.5.1 +cuda ^fftw ^sundials~trilinos
+      # trial 2026-12-09: if this builds, drop the 9.5.1 root above.
+      # ^trilinos+mpi: dealii needs an MPI trilinos but the recipe does not say so; left out, the solver picks ~mpi.
+      # ^taskflow@3.11: taskflow 4 headers need C++20 and dealii builds as C++17; the recipe only asks for 3.10 or newer.
+      - dealii @9.7.1 +mpi +trilinos +kokkos +petsc +p4est +hdf5 ^fftw ^trilinos+mpi ^taskflow@3.11
       - deml @1.1.4
       - demuxlet @20210211
       - diamond @2.1.7
@@ -79,9 +84,9 @@
       - feh @3.10
       - flash2 @2.2.0
       - fpart @1.6.0
-      - fplo @22.00-62
+      # - fplo @22.00-62 # 2026-12-09: manual-download archive FPLO22.00-62.tar.gz was never supplied to us; restore when a lab provides it
       - freebayes @1.3.6
-      - freebayes @1.3.9 # 2025-02-19: dependency fastahack has linker errors and does not compile.
+      - freebayes @1.3.9
       - freesurfer @7.4.1
       - gate @8.2 default_platform=slurm
       - gate @9.1
@@ -89,7 +94,6 @@
       - gaussian @16-B.01
       - gdal @3.10.0 ~arrow ~parquet # arrow 24 headers need C++20, gdal 3.10 builds as C++17
       - gcta @1.91.2
-      - gdl @1.1.1
       - gdl @1.1.1 +graphicsmagick +wx
       - geant4 @10.5.1 ~threads
       - geant4 @11.2.1
@@ -168,7 +172,7 @@
       - numactl @2.0.14
       #- nwchem @7.2.3 +fftw3 +openmp ^fftw ^openblas ^openmpi
       - octave @8.2.0 +fftw ^fftw
-      - octopus @7.3 +cuda ^fftw
+      - octopus @16.2 +cuda +mpi ^fftw # +mpi as in production; left out, the solver picks ~mpi
       - ont-guppy @6.1.7
       - openldap@2.4.49
       - orthofinder @2.5.5
@@ -205,7 +209,7 @@
       - py-metaphlan @4.2.4
       - py-multiqc @1.23
       - py-quast @5.3.0 # v5.3.0 in ucdavis.forked
-      - py-vcf-kit @0.1.6
+      # - py-vcf-kit @0.1.6 # 2026-12-09: dropped; 0.1.6 is Python 2 only and was never installed in production
       - pythia6 @6.4.28
       - pythia8 @8.310
       - pythia8 @8.317 +openmpi +hdf5
@@ -256,7 +260,10 @@
       - tassel @5.2.86
       - tophat @2.1.2
       - transdecoder @5.7.1
-      - trilinos @15.1.1 # +cuda +uvm +wrapper
+      # cuda_arch=75: kokkos takes a single cuda_arch, so the site default 75,86 does not solve.
+      # hypre is left on the CPU: with ^hypre+cuda, hypre 3 needs Umpire and the trilinos recipe
+      # does not pass Umpire's include path, so the Ifpack2 hypre check fails at configure.
+      - trilinos @17.2.1 +cuda cuda_arch=75 +kokkos +uvm +hdf5 +hypre +mpi +shared ^kokkos-kernels+cuda
       - trimgalore @0.6.10
       - trimmomatic @0.39
       - trinity @2.15.1.FULL
