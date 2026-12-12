@@ -187,6 +187,13 @@ class Relion(CMakePackage, CudaPackage):
         sha256="4995b0d4bc24a1ec99042a4b73e9db84918eb6f622dacb308b718146bfb6a5ea",
         when="@4.0.0",
     )
+    # Tensor2x2::dyadicProduct names members that do not exist. gcc accepts the unused template;
+    # icpx stops with "no member named 'xz'". Fixed upstream after 5.0.0.
+    patch(
+        "https://github.com/3dem/relion/commit/9f37cffbe6915cb184bd49fdc0dd69f3ee0e4c4d.patch?full_index=1",
+        sha256="a351fa482e15eea3028390e47d5a5f03011883a1d228991c2636232b03f504bb",
+        when="@4.0.0:4.0.1 %oneapi",
+    )
     patch("cudarch-override.patch", when="@5.0.1 +cuda")
     patch("delay_gpu_start.patch", when="@4.0.0:5.0 +gpu_delay")
     patch("delay_gpu_start-5.1.patch", when="@5.1: +gpu_delay")
