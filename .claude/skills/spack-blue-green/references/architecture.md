@@ -103,6 +103,7 @@ groups:
 | `core` | `$core-specs` | |
 | `libs` | matrix of `$libs-specs` x `$compilers`, plus `$libs-gcc-specs` with `%gcc_default` | needs compilers, core |
 | `general` | `$general-specs` | needs libs; override `packages:all:prefer: ['%gcc_default']` |
+| `cryoem` | `$cryoem-specs` (relion, ctffind, gctf, motioncor2, ghostscript, unblur) | needs libs; override replaces the provider rules (`require::`, gcc takes FFTW from amdfftw) and prefers `target=x86_64_v3` so only roots that name `target=x86_64_v4` are v4 (added 2026-12-11) |
 
 Concretizer settings in main: `unify: false`, `reuse: roots: true, from: [external, environment,
 buildcache]`. There is deliberately no `type: local` source; do not propose adding it.

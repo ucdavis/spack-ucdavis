@@ -52,3 +52,62 @@ concretization). Before running any Spack command on the copy:
 - Parallel-make races look like missing files (`mv: cannot stat`); rerun with `-j1` before concluding
   anything about the compiler.
 - zsh: `pkill -f` with a pattern that appears in your own command kills your shell.
+
+## Builds that write to the home directory
+
+- 2026-12-10, relion 5: RELION's `cmake/FindCondaPython.cmake` drops a `TORCH_HOME_PATH` that does
+  not exist on the build host, asks torch for its default (`~/.cache/torch`), writes that path into
+  the `relion_python_*` wrappers, and with `FETCH_WEIGHTS=ON` downloads 11 GB of model weights there.
+  Seen in the production 5.0.0 build log and in `/home/software-user/.cache/torch` (dated
+  2025-12-20). `/share/databases/...` is not mounted on the build host. The forked recipe now removes
+  the existence checks and sets `TORCH_HOME` to the stage during the build. For any package with
+  a Python or model-download step, check the build log for `~/.cache` paths and run hand builds with
+  `HOME` pointed into the test directory.
+- A `-D<name>` passed to CMake is not proof that the project reads it. Compare against the
+  `option(...)` lines of the version being built (relion: `DoublePrec_GPU` and
+  `THRUST_IGNORE_CUB_VERSION_CHECK` were never read; CMake prints "Manually-specified variables
+  were not used").
+
+## Targets (x86_64_v4 builds)
+
+Checked 2026-12-11 with test solves and `concretize.lp` ("Cannot find compatible targets").
+
+- On a link/run edge the dependency's target must be the parent's target or an ancestor of it. A v3
+  root with a v4 link/run dependency does not solve. Build-only edges are exempt.
+- v3 is only a preference (`packages: all: target`). A root with no explicit target and a v4
+  dependency silently becomes v4 itself (`ctffind %oneapi_default ^libtiff target=x86_64_v4`).
+- `target=x86_64_v4` on a root moves its whole dependency closure to v4 (about 90 builds for relion).
+  The build host is zen2 and cannot run v4 programs. Keep v4 on named roots only: put
+  `prefer: [target=x86_64_v3]` in the group override (see the `cryoem` group) and check the lockfile
+  for nodes whose target is not the one intended.
+- The site MPI externals (openmpi, mpich, ucx, hwloc) are linked to cuda 13.0.2, so a spec with
+  `^cuda@<other>` and MPI does not solve ("Cannot select a single version for package cuda").
+- A variant that exists only for some versions pulls the version: `relion@5.1.1 ~python` is
+  reported as "version 5.0.1 does not match", because `python` exists only for 5.0.1.
+- Roots of one group are solved separately (`unify: false`), so equal-cost choices differ between
+  roots (2026-12-11: five ctffind and three ghostscript hashes for the cryoem group).
+
+## oneapi (icx/icpx) build failures
+
+- 2026-12-11, relion 5.1.1: icpx 2023.2.4, 2024.0.2 and 2025.2.1 crash in the frontend (exit 139)
+  on class members named in an OpenMP `shared()` clause. Fix: remove the members from the clause.
+- nvcc 13 refuses icpx as host compiler without `-allow-unsupported-compiler`; with the default
+  host compiler (g++ from PATH) a CMake project may pass icpx-only flags (`-fiopenmp`) to g++.
+
+
+## Module paths of non-root dependencies do not exist (2026-12-11)
+
+`env/main` has `view: link: roots` and `modules: view_relative_modules: use_view: true`. Module
+files rewrite every store prefix to its view path, but the view holds roots only. So a path that
+points into a dependency which is not itself a root does not exist. Seen on the gcc relion
+modules: `RELION_CTFFIND_EXECUTABLE` and the hidden `ctffind/4.1.14-nni3h3j` module pointed at
+`.../gcc-13.5.0/ctffind-4.1.14_openmpi-5.0.10`, which is not in the view (verified with `ls`).
+Mostly harmless because binaries use rpaths; it matters when a module exports a path to a
+dependency's program. `templates/relion.tcl` uses the store prefix (`spec["ctffind"].prefix`)
+for that reason. The general mismatch is not fixed.
+
+## Module names with `+` need advanced_version_spec off (2026-12-11)
+
+`relion/5.1.1+cuda` and `amber/...+cuda` load only because the site sets
+`MODULES_ADVANCED_VERSION_SPEC=0`. In a shell without it, Modules reads `+cuda` as a variant
+and stops with "Unknown variant 'cuda' specified".
