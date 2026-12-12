@@ -1,0 +1,104 @@
+diff --git a/src/acc/cuda/cuda_ml_optimiser.h b/src/acc/cuda/cuda_ml_optimiser.h
+index 2a44a2f..4aa1ca4 100644
+--- a/src/acc/cuda/cuda_ml_optimiser.h
++++ b/src/acc/cuda/cuda_ml_optimiser.h
+@@ -35,6 +35,7 @@ public:
+ 	MlOptimiser *baseMLO;
+ 
+ 	int device_id;
++	float startup_delay;
+ 
+ 	int rank_shared_count;
+ 
+@@ -45,6 +46,7 @@ public:
+ 			generateProjectionPlanOnTheFly(false),
+ 			rank_shared_count(1),
+ 			device_id(-1),
++			startup_delay(baseMLO->startup_delay),
+ 			haveWarnedRefinementMem(false),
+ 			allocator(NULL)
+ 	{};
+@@ -94,6 +96,7 @@ public:
+     bool shiftsIs3D;
+ 
+ 	int device_id;
++	float startup_delay;
+ 
+ 	MlDeviceBundle *bundle;
+ 
+@@ -117,6 +120,7 @@ public:
+             shiftsIs3D(baseMLO->mymodel.data_dim == 3 || baseMLO->mydata.is_tomo),
+ 			bundle(bundle),
+ 			device_id(bundle->device_id),
++			startup_delay(bundle->startup_delay),
+ #ifdef TIMING_FILES
+ 			timer(timing_fnm),
+ #endif
+diff --git a/src/ml_optimiser.cpp b/src/ml_optimiser.cpp
+index f5d6ef6..b656931 100644
+--- a/src/ml_optimiser.cpp
++++ b/src/ml_optimiser.cpp
+@@ -538,6 +538,7 @@ void MlOptimiser::parseContinue(int argc, char **argv)
+     do_gpu = parser.checkOption("--gpu", "Use available gpu resources for some calculations");
+     gpu_ids = parser.getOption("--gpu", "Device ids for each MPI-thread","default");
+ #endif
++    startup_delay = textToFloat(parser.getOption("--startup_delay", "Delay the start of threads on GPUs by this much (avoid power)","0"));
+ #if !defined _CUDA_ENABLED && !defined _HIP_ENABLED
+     if(do_gpu)
+     {
+@@ -973,6 +974,7 @@ void MlOptimiser::parseInitial(int argc, char **argv)
+     do_gpu = parser.checkOption("--gpu", "Use available gpu resources for some calculations");
+     gpu_ids = parser.getOption("--gpu", "Device ids for each MPI-thread","default");
+ #endif
++    startup_delay = textToFloat(parser.getOption("--startup_delay", "Delay the start of threads on GPUs by this much (avoid power)","0"));
+ #if !defined _CUDA_ENABLED && !defined _HIP_ENABLED
+     if(do_gpu)
+     {
+@@ -3763,6 +3765,7 @@ void MlOptimiser::expectation()
+ 
+     // SHWS10052021: reduce frequency of abort check 10-fold
+     long int icheck= 0;
++    float reset_val_delay = startup_delay;
+     while (nr_particles_done < my_nr_particles)
+     {
+ 
+@@ -3818,6 +3821,8 @@ void MlOptimiser::expectation()
+ 
+     }
+ 
++    startup_delay = reset_val_delay;
++
+     if (verb > 0)
+         progress_bar(my_nr_particles);
+ 
+@@ -4299,7 +4304,16 @@ void MlOptimiser::expectationSomeParticles(long int my_first_part_id, long int m
+         exp_ipart_ThreadTaskDistributor->reset();
+         #pragma omp parallel for num_threads(nr_threads)
+         for (int thread_id = 0; thread_id < nr_threads; thread_id++)
++        {
++            if (startup_delay != 0)
++            {
++                float delay = startup_delay * thread_id;
++                sleep(delay);
++            }
++
+             globalThreadExpectationSomeParticles(this, thread_id);
++        }
++        startup_delay = 0;
+     }
+ #ifdef ALTCPU
+     else
+diff --git a/src/ml_optimiser.h b/src/ml_optimiser.h
+index 118c86c..87d88e4 100644
+--- a/src/ml_optimiser.h
++++ b/src/ml_optimiser.h
+@@ -479,6 +479,9 @@ public:
+ 	// Which GPU devices to use?
+ 	std::string gpu_ids;
+ 
++	// Space out the start of GPU-use by each thread by this many seconds
++	float startup_delay;
++
+ 	// Or preread all images into RAM on the leader node?
+ 	bool do_preread_images;
+ 

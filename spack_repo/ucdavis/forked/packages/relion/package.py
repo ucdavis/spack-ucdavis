@@ -7,8 +7,27 @@
 # py-relion), gpu_delay (stagger GPU start-up to limit power spikes), gctf, system TBB for
 # +altcpu, amdfftw as the FFTW provider, and THRUST_IGNORE_CUB_VERSION_CHECK for CUDA 11+
 # with FFTW.
+#
+# 2026-12-10, for 5.1.1 (a tag without a GitHub release) and after an audit against the
+# 4.0.1, 5.0.x and 5.1.1 CMake files:
+# - 5.1 uses FindCUDAToolkit and CMAKE_CUDA_ARCHITECTURES: every cuda_arch value is passed,
+#   CUDARCH and cudarch-override.patch are 5.0.1 only, and it needs cmake 3.21 and C++17.
+# - torch_home= is kept even when the directory is not visible on the build host, and CMake
+#   never asks torch for its default. Upstream drops a missing path, falls back to
+#   ~/.cache/torch of the building user and writes that into the wrappers.
+# - Every relion_python_* wrapper reads RELION_TORCH_HOME at run time, so a site sets the
+#   weights directory in the module (modules.yaml) without a rebuild; torch_home= is only
+#   the default when that variable is not set.
+# - DoublePrec_GPU was never a RELION option (it is DoublePrec_ACC), so +double-gpu did
+#   nothing; CudaTexture is DeviceTexture from 5.0.
+# - AMDFFTW=ON makes RELION download and build its own amd-fftw; the Spack amdfftw is found
+#   without it. THRUST_IGNORE_CUB_VERSION_CHECK is not read by any RELION CMake file.
+# - build_type defaults to Release as upstream does; RelWithDebInfo adds -DDEBUG and
+#   -DDEBUG_CUDA.
+# - +python exists only for 5.0.1, the one version py-relion matches.
 
 import glob
+import os
 
 from spack_repo.builtin.build_systems.cmake import CMakePackage
 from spack_repo.builtin.build_systems.cuda import CudaPackage
@@ -29,6 +48,8 @@ class Relion(CMakePackage, CudaPackage):
 
     license("GPL-2.0-only")
 
+    # The source still reports RELION_SHORT_VERSION 5.1.0.
+    version("5.1.1", sha256="1bf75dcf287fb6d591cd4194c0d0cddf98590ae36c54fafbbcb7aa4daef85ec6")
     version("5.0.1", sha256="3253230cd4b3d9633a5cac906937039b9971eb9430c3e2d838473777fb811f4c")
     version("5.0.0", sha256="800ad0c0aa778cbf584fcf8986976645f2b25d677a80f168e5397975b9db6e47")
     version("4.0.1", sha256="7e0d56fd4068c99f943dc309ae533131d33870392b53a7c7aae7f65774f667be")
@@ -57,7 +78,7 @@ class Relion(CMakePackage, CudaPackage):
         "python",
         default=True,
         description="Include py-relion Python tools (torch, napari, etc.)",
-        when="@5:",
+        when="@5.0.1",
     )
 
     # if built with purpose=cluster then relion will link to gpfs libraries
@@ -71,7 +92,7 @@ class Relion(CMakePackage, CudaPackage):
 
     variant(
         "build_type",
-        default="RelWithDebInfo",
+        default="Release",
         description="The build type to build",
         values=("Debug", "Release", "RelWithDebInfo", "Profiling", "Benchmarking"),
     )
@@ -113,7 +134,7 @@ class Relion(CMakePackage, CudaPackage):
         "torch_home",
         default="none",
         values=any,
-        description="TORCH_HOME for the Blush model weights",
+        description="Default TORCH_HOME for the model weights (RELION_TORCH_HOME overrides it)",
         when="@5:",
     )
 
@@ -121,6 +142,7 @@ class Relion(CMakePackage, CudaPackage):
     depends_on("cxx", type="build")
     depends_on("mpi")
     depends_on("cmake@3:", type="build")
+    depends_on("cmake@3.21:", type="build", when="@5.1:")
     depends_on("binutils@2.32:", type="build")
     depends_on("fftw-api", when="~mklfft")
     depends_on("fftw precision=float,double", when="~mklfft ^[virtuals=fftw-api] fftw")
@@ -134,6 +156,8 @@ class Relion(CMakePackage, CudaPackage):
 
     depends_on("cuda@9:", when="@3: +cuda")
     conflicts("cuda@13:", when="@:5.0.0 +cuda")
+    # 5.1 compiles the CUDA sources as C++17 through FindCUDAToolkit
+    depends_on("cuda@11:", when="@5.1: +cuda")
     depends_on("tbb", when="+altcpu")
     depends_on("mkl", when="+mklfft")
     depends_on("ctffind@4.1:4", type="run")
@@ -156,7 +180,6 @@ class Relion(CMakePackage, CudaPackage):
             when=f"@5.0.1 +python +cuda cuda_arch={arch}",
         )
     depends_on("py-relion@5.0.1 ~cuda", type=("build", "run"), when="@5.0.1 +python ~cuda")
-    conflicts("+python", when="@5.0.0", msg="py-relion is only packaged for 5.0.1; use conda_python=")
 
     patch("0002-Simple-patch-to-fix-intel-mkl-linking.patch", when="@:3.1.1 os=ubuntu18.04")
     patch(
@@ -164,18 +187,25 @@ class Relion(CMakePackage, CudaPackage):
         sha256="4995b0d4bc24a1ec99042a4b73e9db84918eb6f622dacb308b718146bfb6a5ea",
         when="@4.0.0",
     )
-    patch("cudarch-override.patch", when="@5.0.1: +cuda")
-    patch("delay_gpu_start.patch", when="@4.0.0: +gpu_delay")
+    patch("cudarch-override.patch", when="@5.0.1 +cuda")
+    patch("delay_gpu_start.patch", when="@4.0.0:5.0 +gpu_delay")
+    patch("delay_gpu_start-5.1.patch", when="@5.1: +gpu_delay")
+    # icpx 2023.2.4, 2024.0.2 and 2025.2.1 crash (frontend, exit 139) on class members named in
+    # an OpenMP shared() clause in BackProjector::applyHelicalSymmetry. The members are shared
+    # through 'this' anyway, so the patch only removes them from the clause.
+    patch("icx-omp-shared-members.patch", when="@5.1: %oneapi")
 
     def cmake_args(self):
         args = [
             "-DGUI=%s" % ("+gui" in self.spec),
             "-DDoublePrec_CPU=%s" % ("+double" in self.spec),
-            "-DDoublePrec_GPU=%s" % ("+double-gpu" in self.spec),
-            "-DALLOW_CTF_IN_SAGD=%s" % ("+allow_ctf_in_sagd" in self.spec),
+            "-DDoublePrec_ACC=%s" % ("+double-gpu" in self.spec),
             "-DMKLFFT=%s" % ("+mklfft" in self.spec),
             "-DALTCPU=%s" % ("+altcpu" in self.spec),
         ]
+        if self.spec.satisfies("@3"):
+            # not an option of RELION 4 or 5
+            args.append("-DALLOW_CTF_IN_SAGD=%s" % ("+allow_ctf_in_sagd" in self.spec))
         if self.spec.satisfies("+gui"):
             incs = [f"-I{self.spec[lib].prefix.include}" for lib in ["libx11", "xproto"]]
             args += ["-DCMAKE_CXX_FLAGS=" + " ".join(incs)]
@@ -186,20 +216,25 @@ class Relion(CMakePackage, CudaPackage):
             # relion+cuda requires selecting cuda_arch
             if carch == "none":
                 raise ValueError("Must select a value for cuda_arch")
+            texture = "DeviceTexture" if self.spec.satisfies("@5:") else "CudaTexture"
+            args += ["-DCUDA=ON", f"-D{texture}=ON"]
+            if self.spec.satisfies("@5.1:"):
+                # becomes CMAKE_CUDA_ARCHITECTURES, which takes a list
+                args.append(self.define("CUDA_ARCH", list(self.spec.variants["cuda_arch"].value)))
+                if self.spec.satisfies("%oneapi"):
+                    # Without this nvcc takes g++ from PATH as its host compiler, and RELION
+                    # hands it icpx's OpenMP flag (-fiopenmp), which g++ rejects. nvcc does not
+                    # list icpx as supported, so the version check has to be overridden.
+                    args.append(self.define("CMAKE_CUDA_HOST_COMPILER", os.environ["CXX"]))
+                    args.append(self.define("CMAKE_CUDA_FLAGS", "-allow-unsupported-compiler"))
             else:
-                args += ["-DCUDA=ON", "-DCudaTexture=ON", "-DCUDA_ARCH=%s" % (carch)]
+                args.append("-DCUDA_ARCH=%s" % (carch))
 
-            if self.spec.satisfies("@5.0.1:"):
+            if self.spec.satisfies("@5.0.1"):
                 cuda_flags = " ".join(
                     CudaPackage.cuda_flags(self.spec.variants["cuda_arch"].value)
                 )
                 args += [f"-DCUDARCH={cuda_flags}"]
-
-            if self.spec.satisfies("~mklfft ^cuda@11:"):
-                args.append("-DTHRUST_IGNORE_CUB_VERSION_CHECK=1")
-
-        if self.spec.satisfies("~mklfft ^[virtuals=fftw-api] amdfftw"):
-            args.append("-DAMDFFTW=ON")
 
         if self.spec.satisfies("+altcpu"):
             args += [
@@ -218,7 +253,8 @@ class Relion(CMakePackage, CudaPackage):
             elif self._conda_python:
                 args.append(self.define("PYTHON_EXE_PATH", self._conda_python))
             else:
-                # /does-not-exist prevents CMake from auto-discovering Conda Python
+                # With the existence check removed in patch(), this stops CMake from
+                # looking for a conda environment named relion-5.x on the build host.
                 args.append("-DPYTHON_EXE_PATH=/does-not-exist")
             args.append("-DFETCH_WEIGHTS=OFF")
             torch_home = self.spec.variants["torch_home"].value
@@ -235,6 +271,36 @@ class Relion(CMakePackage, CudaPackage):
         return None
 
     def patch(self):
+        if self.spec.satisfies("@5:"):
+            # Keep PYTHON_EXE_PATH and TORCH_HOME_PATH as given, and do not ask torch for
+            # its default home (~/.cache/torch of the building user). See the header.
+            find_conda = join_path("cmake", "FindCondaPython.cmake")
+            filter_file(
+                r'if\(NOT (PYTHON_EXE|TORCH_HOME)_PATH STREQUAL "" AND NOT EXISTS .*',
+                "if(FALSE)",
+                find_conda,
+            )
+            filter_file(r'if \(TORCH_HOME_PATH STREQUAL ""\)', "if (FALSE)", find_conda)
+
+            # Let each site choose the weights directory at run time: RELION_TORCH_HOME (set
+            # in the module, see modules.yaml) wins over the build-time torch_home=. Upstream
+            # sets TORCH_HOME in only some of the wrappers, and only from the build-time path.
+            for wrapper in glob.glob(join_path("scripts", "python_*.in")):
+                filter_file(
+                    r'^python_executable="@PYTHON_EXE_PATH@"$',
+                    'python_executable="@PYTHON_EXE_PATH@"\n'
+                    'relion_torch_home="${RELION_TORCH_HOME:-@TORCH_HOME_PATH@}"\n'
+                    'if [ -n "$relion_torch_home" ]; then\n'
+                    '    export TORCH_HOME="$relion_torch_home"\n'
+                    "fi",
+                    wrapper,
+                )
+                filter_file(
+                    r'^torch_home="@TORCH_HOME_PATH@"$',
+                    'torch_home="$relion_torch_home"',
+                    wrapper,
+                )
+
         # Remove flags not recognized by the NVIDIA compilers
         if self.spec.satisfies("%nvhpc"):
             filter_file("-std=c99", "-c99", "src/apps/CMakeLists.txt")
@@ -262,7 +328,8 @@ class Relion(CMakePackage, CudaPackage):
     def stub_python_scripts(self):
         """When ~python (and no conda_python), replace relion_python_* scripts with a clear
         error stub."""
-        if self.spec.satisfies("@5: ~python") and not self._conda_python:
+        no_python = self.spec.satisfies("@5:") and not self.spec.satisfies("+python")
+        if no_python and not self._conda_python:
             stub = (
                 "#!/usr/bin/env bash\n\n"
                 'echo "This build of RELION does not support Python commands."\n'
@@ -274,3 +341,7 @@ class Relion(CMakePackage, CudaPackage):
 
     def setup_run_environment(self, env):
         env.set("RELION_CTFFIND_EXECUTABLE", self.spec["ctffind"].prefix.bin.ctffind)
+
+    def setup_build_environment(self, env):
+        # Nothing in the build may write model weights to the home directory.
+        env.set("TORCH_HOME", join_path(self.stage.path, "torch-home"))

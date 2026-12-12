@@ -1,0 +1,11 @@
+--- a/src/backprojector.cpp
++++ b/src/backprojector.cpp
+@@ -2191,7 +2191,7 @@
+ 
+ 		//Only the positive half of the z-range has to be calculated.
+ 		//The other half is calculated by the x<0 part of the x-loop.
+-		#pragma omp parallel for schedule(dynamic) num_threads(threads) default(none) shared(data,weight,sum_data,sum_weight,rmax2,helical_twist,helical_rise,ori_size,padding_factor) firstprivate(hh,R)
++		#pragma omp parallel for schedule(dynamic) num_threads(threads) default(none) shared(sum_data,sum_weight,rmax2,helical_twist,helical_rise) firstprivate(hh,R)
+ 		for (long int k=STARTINGZ(sum_weight); k<=FINISHINGZ(sum_weight); k++)
+ 		{
+ 			// Allocate minimal 2D slices per thread instead of full 3D arrays
