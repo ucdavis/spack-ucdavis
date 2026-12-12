@@ -25,7 +25,8 @@ added to the site list, and the conditions do not overlap, so nothing has to be 
 ```
 
 Use `require::` (replace the site list) only when the group needs a provider that a site rule
-forbids, for example `ctffind %gcc_default ^amdfftw`. The group must then restate each site rule
+forbids, for example ctffind and relion with gcc and amdfftw. The `cryoem` group in
+`env/main/spack.yaml` is the worked example (2026-12-11). The group must then restate each site rule
 that it keeps.
 
 Without a block, a dependent built with one of these compilers gets whatever the solver picks

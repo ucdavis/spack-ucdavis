@@ -11,13 +11,15 @@ spack:
   - cryoem.yaml
   - ../common/packages.gcc-libs.yaml
   specs:
-  # splatted specs, see definitions
+  
   - group: compilers
     specs:
     - $compiler-pkgs
+
   - group: core
     specs:
     - $core-specs
+
   - group: libs
     needs:
       - compilers
@@ -35,19 +37,44 @@ spack:
     needs: [libs]
     specs:
     - $general-specs
+    - rust@1.91.0
+    - rust@1.100.1
+    - julia@1.12.1
+    - julia@1.13.4
     override:
       packages:
         all:
           prefer:
           - '%gcc_default'
+
+  - group: cryoem
+    needs: [libs]
+    specs:
+    - $cryoem-specs
+    override:
+      packages:
+        all:
+          prefer:
+          - '%gcc_default'
+          # Only roots that name target=x86_64_v4 are v4; their dependencies stay v3. Without
+          # this the solver moves the whole dependency closure of a v4 root to v4.
+          - target=x86_64_v3
+          # 'require::' replaces the site list (config/packages.yaml): gcc takes FFTW from
+          # amdfftw here. Every site rule this group keeps is restated; nvhpc is not used.
+          require::
+          - {spec: '%[when=%blas] blas=openblas', when: '%gcc'}
+          - {spec: '%[when=%lapack] lapack=openblas', when: '%gcc'}
+          - {spec: '%[when=%scalapack] scalapack=netlib-scalapack', when: '%gcc'}
+          - {spec: '%[when=%fftw-api] fftw-api=amdfftw', when: '%gcc'}
+          - {spec: '%[when=%blas] blas=intel-oneapi-mkl', when: '%intel-oneapi-compilers'}
+          - {spec: '%[when=%lapack] lapack=intel-oneapi-mkl', when: '%intel-oneapi-compilers'}
+          - {spec: '%[when=%scalapack] scalapack=intel-oneapi-mkl', when: '%intel-oneapi-compilers'}
+          - {spec: '%[when=%fftw-api] fftw-api=intel-oneapi-mkl', when: '%intel-oneapi-compilers'}
+
   #- matrix:
   #  - [$utils-specs]
   #  - [$default-target]
 
-  #- matrix:
-  #  - [$general-pkgs]
-  #  - [$default-target]
-  #- $general-specs
 
   #- matrix:
   #  - [$perl-specs]
@@ -74,20 +101,20 @@ spack:
       - nlopt %intel 
       - nlopt %nvhpc
       projections:
-        "%intel":   "{architecture.platform}-{architecture.target}/oneapi-classic-{compiler.version}/{name}-{version}"
-        "%oneapi":  "{architecture.platform}-{architecture.target}/oneapi-{compiler.version}/{name}-{version}"
-        "%c":       "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}"
-        "%cxx":     "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}"
-        "%fortran": "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}"
-        all:        "{architecture.platform}-{architecture.target}/nobuild/{name}-{version}"
-        #aspect: bench/{target}/{compiler.name}-{compiler.version}/{^mpi.name}-{^mpi.version}/{name}-{version}
-        #amber~cuda: generic/{name}-{version}
-        #amber+cuda: generic/{name}-{version}+cuda
-        #"target=x86_64_v3 %oneapi": oneapi/{name}-{version}
-        #"target=x86_64_v3 %intel": intel/{name}-{version}
-        #target=x86_64_v3: generic/{name}-{version}
-        #target=zen2: zen2/{name}-{version}
-        #target=zen3: zen3/{name}-{version}
+        "amber +cuda":   "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}_cuda"
+        "relion +cuda %oneapi": "{architecture.platform}-{architecture.target}/oneapi-{compiler.version}/{name}-{version}_cuda_{^mpi.name}-{^mpi.version}"
+        "relion +cuda":  "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}_cuda_{^mpi.name}-{^mpi.version}"
+        "%intel ^mpi":   "{architecture.platform}-{architecture.target}/oneapi-classic-{compiler.version}/{name}-{version}_{^mpi.name}-{^mpi.version}"
+        "%intel":        "{architecture.platform}-{architecture.target}/oneapi-classic-{compiler.version}/{name}-{version}"
+        "%oneapi ^mpi":  "{architecture.platform}-{architecture.target}/oneapi-{compiler.version}/{name}-{version}_{^mpi.name}-{^mpi.version}"
+        "%oneapi":       "{architecture.platform}-{architecture.target}/oneapi-{compiler.version}/{name}-{version}"
+        "%c ^mpi":       "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}_{^mpi.name}-{^mpi.version}"
+        "%c":            "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}"
+        "%cxx ^mpi":     "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}_{^mpi.name}-{^mpi.version}"
+        "%cxx":          "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}"
+        "%fortran ^mpi": "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}_{^mpi.name}-{^mpi.version}"
+        "%fortran":      "{architecture.platform}-{architecture.target}/{compiler.name}-{compiler.version}/{name}-{version}"
+        all:             "{architecture.platform}-{architecture.target}/nobuild/{name}-{version}"
       link: roots
       link_type: symlink
   modules:
@@ -107,7 +134,13 @@ spack:
     default:
       use_view: true
       roots:
-        tcl: $spack/../modulefiles/main
+        # Literal spack-prod spelling so the rendered MODULEPATH lines match the
+        # MODULEPATH the nodes start with (with $spack/.. they render as
+        # spack-blue and `module spider` scans Core twice).
+        # TODO(blue-green): this writes wherever spack-prod points. Before
+        # generating modules from a second deployment, give it its own root
+        # (was: $spack/../modulefiles/main).
+        tcl: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/modulefiles/main
       tcl:
         core_compilers:
         - gcc@13
@@ -124,8 +157,6 @@ spack:
         - perl
         hierarchy:
         - mpi
-        all:
-          autoload: run
         hide_implicits: true
         defaults:
         - cuda @13.0.2
@@ -133,8 +164,25 @@ spack:
         exclude:
         - mariadb
         - environment-modules
+        projections:
+          amber +cuda: '{name}/{version}+cuda'
+          relion +cuda: '{name}/{version}+cuda'
+        all:
+          autoload: run
         rstudio:
           template: rstudio.tcl
+        # AVX-512 builds (target=x86_64_v4) get a warning from templates/base.tcl.
+        # relion.tcl adds the queue settings for the GUI; the job scripts are in
+        # templates/relion/. The helper programs are given by path, not as modules:
+        # their modules load cuda 11.7 and cuda 8.0, which cannot be loaded beside the
+        # cuda 13 of RELION's MPI.
+        relion:
+          template: relion.tcl
+          environment:
+            set:
+              RELION_TORCH_HOME: /share/databases/relion/torch
+              RELION_MOTIONCOR2_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/main/view/linux-x86_64_v3/nobuild/motioncor2-1.6.4/bin/MotionCor2
+              RELION_GCTF_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/main/view/linux-x86_64_v3/nobuild/gctf-1.06/bin/Gctf-v1.06_sm_30_cu8.0_x86_64
         perl:
           template: perl.tcl
         h5z-zfp:

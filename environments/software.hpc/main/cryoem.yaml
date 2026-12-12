@@ -1,30 +1,35 @@
   definitions:
-    - relion-cuda-pkgs:
-      - relion @5.0.0 +gui +cuda ~python purpose=cluster torch_home=/share/databases/relion/torch conda_python=/cvmfs/hpc.ucdavis.edu/sw/conda/environments/relion-5.0/bin/python
-      - relion @4.0.1 +gui +cuda +gpu_delay purpose=cluster 
+    # RELION's Python tools come from the conda environment; the weights directory is set per
+    # site in the module (RELION_TORCH_HOME, see modules: in spack.yaml).
+    - relion-gpu-pkgs:
+      - relion @5.1.1 +gui +cuda +gpu_delay purpose=cluster conda_python=/cvmfs/hpc.ucdavis.edu/sw/conda/environments/relion-5.1/bin/python
     - relion-cpu-pkgs:
-      - relion @5.0.0 +gui ~cuda ~python +altcpu purpose=cluster torch_home=/share/databases/relion/torch conda_python=/cvmfs/hpc.ucdavis.edu/sw/conda/environments/relion-5.0/bin/python
+      - relion @5.1.1 +gui ~cuda +altcpu purpose=cluster conda_python=/cvmfs/hpc.ucdavis.edu/sw/conda/environments/relion-5.1/bin/python
       - relion @4.0.1 +gui ~cuda +altcpu purpose=cluster
 
-    - relion-specs:
-      # Ongoing issue with OneAPI and CUDA: https://github.com/spack/spack/issues/40374
-      - matrix:
-        - [$relion-cuda-pkgs]
-        - ['%gcc_default ^cuda@11.7.1+allow-unsupported-compilers ^amdfftw ^ctffind +openmp',
-           '+mklfft +gpu_delay cflags="-O3 -ip -g -xCOMMON-AVX512 -restrict " cxxflags="-O3 -ip -g -xCOMMON-AVX512 -restrict " %intel_default ^cuda@11.7.1+allow-unsupported-compilers ^intel-oneapi-mkl ^ctffind +openmp ^intel-oneapi-mkl']
-      - matrix:
-        - [$relion-cpu-pkgs]
-        - ['%gcc_default ^amdfftw ^ctffind +openmp',
-           '+mklfft cflags="-O3 -ip -g -xCOMMON-AVX512 -restrict " cxxflags="-O3 -ip -g -xCOMMON-AVX512 -restrict " %intel_default ^intel-oneapi-mkl ^ctffind +openmp ^intel-oneapi-mkl']
- 
+    # The gcc rows take FFTW from amdfftw through the cryoem group override in spack.yaml.
+    # The oneapi rows are the AVX-512 builds: target=x86_64_v4 supplies -march=x86-64-v4, which
+    # has no Intel-only CPU check (so zen4 and zen5 run it); the other flags are the icx set from
+    # the RELION installation page. Only these roots are v4: the group override keeps every
+    # dependency at x86_64_v3. Their modules print a warning (templates/base.tcl).
+    - relion-avx512: ['+mklfft target=x86_64_v4 cflags="-O3 -g -qopenmp-simd -qopt-zmm-usage=high -qoverride-limits" cxxflags="-O3 -g -qopenmp-simd -qopt-zmm-usage=high -qoverride-limits" %oneapi_default']
 
-      - 'relion-bbr @3.1.2 +gui +cuda +mklfft cuda_arch=75 purpose=cluster cflags="-O3 -ip -g -xCOMMON-AVX512 -restrict " cxxflags="-O3 -ip -g -xCOMMON-AVX512 -restrict " %intel_default ^intel-oneapi-mkl ^ctffind +openmp ^intel-oneapi-mkl ^cuda@11.2.2+allow-unsupported-compilers'
+    - relion-specs:
+      - matrix:
+        - [$relion-gpu-pkgs, $relion-cpu-pkgs]
+        - ['%gcc_default', $relion-avx512]
+      # Deferred 2026-12-11: the legacy GPU builds need CUDA 11, and the site MPI externals are
+      # all linked to cuda 13.0.2 (one cuda per build), so these do not concretize.
+      #- relion @4.0.1 +gui +cuda +gpu_delay purpose=cluster ^cuda@11.7.1   (gcc, and oneapi AVX-512)
+      #- relion-bbr @3.1.2 +gui +cuda +mklfft cuda_arch=75 purpose=cluster ^cuda@11.2.2   (oneapi AVX-512)
 
     - cryoem-specs:
       - $relion-specs
       - gctf @1.06 %gcc_default
+      - motioncor2 @1.6.4 %gcc_default
       - motioncor2 @1.5.0 %gcc_default
-      - ghostscript @10.03.1 %gcc_default
-      - ctffind +openmp %intel_default ^intel-oneapi-mkl
-      - ctffind +openmp %gcc_default ^amdfftw  
-      - unblur@1.0.2 %gcc_default ^cuda@11.7.1
+      - ghostscript @10.06.0 %gcc_default
+      - ctffind +openmp %oneapi_default
+      - ctffind +openmp %gcc_default
+      # unblur needs Intel Fortran (ifx here); the forked recipe conflicts with gcc.
+      - unblur @1.0.2 %oneapi_default

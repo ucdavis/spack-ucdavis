@@ -46,6 +46,16 @@ if [module-info mode load] {
    {% block postload %}
    {% endblock postload %}
 }
+{% if spec.satisfies("target=x86_64_v4") %}
+
+# AVX-512 build. Here, not in the postload block, so a template that replaces that block
+# still gets the warning.
+if [module-info mode load] {
+   puts stderr "WARNING: {{ spec.name }}/{{ spec.version }} is built with AVX-512 instructions (x86_64_v4)."
+   puts stderr "         Run it only on nodes with zen4, zen5, icelake or skylake CPUs."
+   puts stderr "         On other nodes it stops with 'Illegal instruction'."
+}
+{% endif %}
 
 if [module-info mode unload] {
    {% block postunload %}
