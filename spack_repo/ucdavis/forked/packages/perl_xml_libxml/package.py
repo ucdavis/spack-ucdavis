@@ -33,3 +33,10 @@ class PerlXmlLibxml(PerlPackage):
     depends_on("perl-alien-libxml2", type="build")
 
     conflicts("%gcc@14:", when="@:2.0209")
+
+    # ucdavis: perl links extensions with the real compiler and relies on LD_RUN_PATH for
+    # the library paths. Our gcc passes its own -rpath, and the linker then ignores
+    # LD_RUN_PATH, so the extension had no path to libxml2 and libiconv. Link with Spack's compiler
+    # wrapper, which adds the rpaths of the link dependencies.
+    def configure_args(self):
+        return [f"LD={spack_cc}"]
