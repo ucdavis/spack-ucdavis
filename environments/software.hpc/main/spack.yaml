@@ -185,6 +185,11 @@ spack:
               RELION_GCTF_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/main/view/linux-x86_64_v3/nobuild/gctf-1.06/bin/Gctf-v1.06_sm_30_cu8.0_x86_64
         perl:
           template: perl.tcl
+        # The external is +mpi, which would put nvhpc in the mpi family beside openmpi and
+        # mpich: loading the openmpi built with nvhpc then unloads nvhpc. nvhpc.tcl keeps it
+        # a compiler only.
+        nvhpc:
+          template: nvhpc.tcl
         h5z-zfp:
           environment:
             prepend_path:
