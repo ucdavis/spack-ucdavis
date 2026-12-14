@@ -25,7 +25,15 @@ class PerlDbFile(PerlPackage):
     depends_on("c", type="build")  # generated
 
     depends_on("perl-extutils-makemaker", type="build")
-    depends_on("berkeley-db", type="build")
+    # ucdavis: DB_File.so links libdb, so this is a link dependency (builtin: type="build").
+    depends_on("berkeley-db")
 
     def patch(self):
         filter_file("/usr/local/BerkeleyDB", self.spec["berkeley-db"].prefix, "config.in")
+
+    # ucdavis: perl links extensions with the real compiler and relies on LD_RUN_PATH for
+    # the library paths. Our gcc passes its own -rpath, and the linker then ignores
+    # LD_RUN_PATH, so the extension had no path to libdb. Link with Spack's compiler
+    # wrapper, which adds the rpaths of the link dependencies.
+    def configure_args(self):
+        return [f"LD={spack_cc}"]
