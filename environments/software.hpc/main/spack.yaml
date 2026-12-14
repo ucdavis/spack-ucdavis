@@ -5,7 +5,6 @@ spack:
   - ../core/definitions.yaml
   - ../core/externalized.yaml
   - libs.yaml
-  - utils.yaml
   - general.yaml
   - perl.yaml
   - cryoem.yaml
@@ -71,21 +70,23 @@ spack:
           - {spec: '%[when=%scalapack] scalapack=intel-oneapi-mkl', when: '%intel-oneapi-compilers'}
           - {spec: '%[when=%fftw-api] fftw-api=intel-oneapi-mkl', when: '%intel-oneapi-compilers'}
 
-  #- matrix:
-  #  - [$utils-specs]
-  #  - [$default-target]
-
-
-  #- matrix:
-  #  - [$perl-specs]
-  #  - [$default-target]
+  # One perl and one version of every perl package: this group alone is unified. The
+  # environment's reuse settings still apply, so it takes what the other groups installed.
+  - group: perl
+    needs: [libs]
+    specs:
+    - $perl-specs
+    override:
+      concretizer:
+        unify: true
+      packages:
+        all:
+          prefer:
+          - '%gcc_default'
 
 
 
   packages:
-    #all:
-    #  prefer:
-    #    - '%gcc_default'
     vasp:
       permissions:
         group: ark245grp
@@ -185,6 +186,14 @@ spack:
               RELION_GCTF_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/main/view/linux-x86_64_v3/nobuild/gctf-1.06/bin/Gctf-v1.06_sm_30_cu8.0_x86_64
         perl:
           template: perl.tcl
+        # The view holds roots only, so the PERL5LIB that Spack derives (the perl directory
+        # in the view) lacks the dependencies of a perl package. Each perl package adds its
+        # own store directory.
+        build_system=perl:
+          environment:
+            prepend_path:
+              PERL5LIB: '{prefix}/lib/perl5'
+              PATH: '{prefix}/bin'
         # The external is +mpi, which would put nvhpc in the mpi family beside openmpi and
         # mpich: loading the openmpi built with nvhpc then unloads nvhpc. nvhpc.tcl keeps it
         # a compiler only.
