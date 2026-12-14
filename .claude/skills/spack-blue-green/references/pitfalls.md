@@ -112,6 +112,52 @@ for that reason. The general mismatch is not fixed.
 `MODULES_ADVANCED_VERSION_SPEC=0`. In a shell without it, Modules reads `+cuda` as a variant
 and stops with "Unknown variant 'cuda' specified".
 
+## Hardlinked hand-off views carry store paths (2026-12-12)
+
+The `compilers` and `core` views are `link_type: hardlink`, so every file in them is the store
+file, byte for byte. Any file that names its own install prefix names the store prefix (with the
+hash), and a consumer that reads it bakes that hash in, although the external's prefix is the
+view path. Measured on blue with a read-only scan of main (15,518 ELF files with an RPATH in
+2,317 installed specs): 13,685 files in 1,154 specs have an RPATH entry in a `compilers` or `core`
+store prefix. By source:
+
+| Leaks into main | Specs | Where it comes from |
+|---|---|---|
+| gcc `lib64` | 1,128 | the `specs` file the gcc recipe writes after install: `*link_libgcc: + -rpath <store>/lib64` (the same file has `*self_spec: + -B<store binutils>/bin`) |
+| openmpi `lib` | 69 | `mpicc -showme:link`; the libdir is compiled into `libopen-pal` and written in `ompi.pc` |
+| mpich `lib` | 14 | `bin/mpicc` is a script with the prefix written in it |
+| binutils, tcl, compiler-wrapper | 4, 2, 1 | not traced (the gcc `-B` line is a guess for binutils) |
+
+hwloc, pmix, ucx, libevent, cuda and openjdk reach main by view path only (no store path of
+theirs was found in main's RPATHs), although their `.pc` files name the store. In text files the leak is small (binutils in 10 packages, openmpi and mpich in 3 each).
+Store-path lines under `libmpi.so` in `libtree` output are core's own RPATHs and are expected.
+
+Things checked in scratch on the same day (nothing live changed):
+
+- Stock `link_type: copy` rewrites prefixes (`filesystem_view.view_copy`) but builds its prefix
+  map again for every file: about 7 files per second here. It also maps every non-external
+  dependency, in the view or not, so with `link: roots` it would write paths that do not exist
+  (read from the code, not run to the end), and it can only name the view's real root, not the
+  `spack-prod` spelling.
+- A single pass that copies and rewrites only the files that name a view member's store prefix,
+  and links the rest, took 7 s for gcc 13.5.0 plus the gcc builds of openmpi, mpich, pmix, hwloc,
+  libevent and ucx (357 of 10,986 files rewritten). The result gave view paths from
+  `mpicxx -showme:link`, `mpicc -show`, the `.pc` files and the gcc `specs` file, and an MPI
+  program built and ran with it.
+- Rewriting an installed main prefix in place works too: on a copy of relion 5.1.1,
+  `spack.relocate.relocate_elf_binaries` + `relocate_text_bin` + `relocate_text` with a
+  store-to-view map changed 100 ELF files and 2 text files, and the binary ran.
+- `relocate_text_bin` needs the view prefix to be at least 8 bytes shorter than the store prefix
+  (short C strings cannot be padded). Today the smallest margin is exactly 8
+  (`oneapi-2025.2.1`); a compiler directory name longer than 15 characters in the core view
+  would fail. RPATHs are not limited this way (patchelf fallback).
+- `OPAL_PREFIX=<view prefix>` makes the Open MPI wrappers print view paths without any rewrite.
+- What happens to main as built today if the leaked store directories are removed (direct
+  `DT_NEEDED` entries resolved through the remaining RPATH entries): 6,600 of the leaking files
+  load a library from the leaked directory now, and all but 34 entries find the same soname
+  later in their RPATH (main's `gcc-runtime`, or the view path). The 34 are `libmpi*` in dbcsr,
+  gdl, maker and trilinos, which have the Open MPI store path and no view path.
+
 ## The tcl hierarchy does not swap modules like Lmod (2026-12-14)
 
 Environment Modules 5.7.0 with `conflict_unload` on (the fork always builds with it) and
