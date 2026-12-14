@@ -153,3 +153,22 @@ env -i HOME=$HOME USER=$USER LOGNAME=$USER PATH=/usr/bin:/bin bash -c '
 Put a scratch directory first in `MODULEPATH` to test a changed module file (render it with
 `scripts/render-module.py <name> --text` and a scratch `config:template_dirs`). Do not pipe
 `module` into another command in a test script: the pipe runs it in a subshell and the loads are lost.
+
+## UCX site settings live in the prefix `ucx.conf` (2026-12-14)
+
+UCX 1.22 reads `<prefix>/etc/ucx/ucx.conf` in every process (then `$HOME/ucx.conf`,
+`$UCX_CONFIG_DIR/ucx.conf`, `./ucx.conf`; checked with strace). Site-wide UCX settings go there, not in
+the module, so that MPI programs that never load the ucx module get them too.
+
+- The source is `spack_repo/ucdavis/forked/packages/ucx/ucx.conf.ucdavis`. The forked recipe appends it
+  at install (`append_site_ucx_conf`); `bin/ucx-site-conf.sh` (dry run without `--apply`) puts a changed
+  block into the installed prefixes. Both give the same bytes.
+- A setting appended after the stock file without a section header does nothing: it joins the last
+  stock section (`[AMD Turin]`), which has a CPU filter. The block has its own `[UC Davis HPCCF]`
+  section. Verified with `ucx_info -c` on the build host (EPYC 7302P).
+- Write the file in place. The core view hard-links it, so `sed -i` or a rename leaves the view on the
+  old content.
+- First setting: `UCX_MODULES=^gda`. `libuct_ib_mlx5_gda` logged `cuda_ctx.c:52 ... cuDeviceGetCount
+  ... initialization error` on every node without a GPU. `^cuda` does not stop it (gda links
+  `libuct_cuda`), and only one leading `^` negates the list (`^cuda,gda`, not `^cuda,^gda`). Not
+  checked on a GPU node.

@@ -1,0 +1,18 @@
+# >>> ucdavis site settings >>>
+# Source: spack-ucdavis, spack_repo/ucdavis/forked/packages/ucx/ucx.conf.ucdavis
+# The forked ucx recipe appends this block at install time. For prefixes that are
+# already installed, edit the source file and run bin/ucx-site-conf.sh. Do not edit
+# between the markers here.
+#
+# Keep the section header. Without it these lines join the last stock section
+# ([AMD Turin]) and apply only on that CPU model. A section with no "CPU ..." filter
+# applies on every node. An environment variable of the same name overrides this file.
+[UC Davis HPCCF]
+
+# Do not load libuct_ib_mlx5_gda (the rc_gda transport). On a node without an NVIDIA
+# GPU it logs, in every process that initializes UCX:
+#   cuda_ctx.c:52 UCX ERROR cuDeviceGetCount(&num_devices) failed: initialization error
+# libuct_cuda still loads, so cuda_copy and cuda_ipc stay available on GPU nodes.
+# "^cuda" does not help: gda links libuct_cuda and loads it again.
+UCX_MODULES=^gda
+# <<< ucdavis site settings <<<
