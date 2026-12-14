@@ -12,7 +12,7 @@
       - aspect @2.5.0 ^openmpi@5 ^dealii@9.5.1 ~cuda ^fftw ^openblas ^trilinos@13.4.1 ^boost@:1.88
       - aspect @2.5.0 ^mpich@4.3.2 ^dealii@9.5.1 ~cuda ^fftw ^openblas ^trilinos@13.4.1 ^boost@:1.88
       - aspera-cli @3.7.7
-      - atlas @3.11.41 threads=pthreads
+      #- atlas @3.11.41 threads=pthreads
       - augustus @3.5.0 
       - awscli @1.45.40
       - awscli-v2 @2.35.16
@@ -145,6 +145,7 @@
       - mash @2.3
       - masurca @4.1.0
       - maven @3.8.4
+      - m4 @1.4.21
       - mcl @14-137
       - meme @5.3.0
       - metabat @2.15
@@ -179,8 +180,10 @@
       - orthomcl @2.0.9
       - paml @4.10.7
       - parallel @20220522
+      - parallel @20260922
       - paraview @6.2.0 +cuda +tbb +hdf5 +x ~mpi # ~x makes VTK default to Wayland, which we do not have
       - parmetis @4.0.3 ^openmpi
+      - patchelf @0.17.2
       - phydrus-fortran @0.2.0
       - phylip @3.697
       #- phyluce @1.6.7 [require python 2]
