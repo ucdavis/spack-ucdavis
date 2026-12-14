@@ -111,3 +111,45 @@ for that reason. The general mismatch is not fixed.
 `relion/5.1.1+cuda` and `amber/...+cuda` load only because the site sets
 `MODULES_ADVANCED_VERSION_SPEC=0`. In a shell without it, Modules reads `+cuda` as a variant
 and stops with "Unknown variant 'cuda' specified".
+
+## The tcl hierarchy does not swap modules like Lmod (2026-12-14)
+
+Environment Modules 5.7.0 with `conflict_unload` on (the fork always builds with it) and
+`require_via` off (hive today). All of this was reproduced on the build host with the live
+`modulefiles/main` tree; the method is below.
+
+- A loaded module is known by name. `module load openmpi` does nothing when `openmpi/5.0.10` from
+  Core is loaded, even after a compiler module put its own `openmpi/5.0.10` first in `MODULEPATH`.
+  `module show` resolves the name afresh, so it shows the file a new load would pick, not the
+  loaded one. `module switch openmpi openmpi` picks up the compiler's build.
+- With `require_via` off, unloading or replacing a compiler leaves the modules loaded from its tree
+  in place (an nvhpc openmpi under oneapi).
+- With `require_via 1`, those modules are unloaded with the compiler. One is reloaded from the new
+  compiler's tree only if the same name exists there and its requirements are still loaded: an
+  openmpi whose cuda was autoloaded is dropped (cuda goes first as a useless requirement), and a
+  hash-suffixed name (`gsl/2.8-ciiqeoz`) has no counterpart.
+- Core modules are never tied to a compiler, with either setting, because Core is in the initial
+  `MODULEPATH` (a module that enables an already enabled path is not a "via"). So a Core openmpi
+  stays loaded when oneapi or nvhpc is loaded after it.
+- The nvhpc external is `+mpi`, so Spack writes `family mpi` into its module beside
+  `family compiler`. Loading the openmpi built with nvhpc then unloads nvhpc (with `require_via 1`
+  the load fails instead). No spec in main or core takes mpi from nvhpc. Making the external `~mpi`
+  changes its hash (273 installed direct dependents on 2026-12-14); a per-package template that
+  overrides the `provides` block removes the family without a rebuild.
+- `--enable-new-features` (the recipe's `new-features` variant, off) sets three defaults:
+  `abort_on_error=load:ml:reload:switch`, `conflict_unload=1`, `require_via=1`. Only the first is
+  the reason the variant is off; `require_via` can be set alone with `module config require_via 1`.
+
+To run the real module command off-node, in a clean shell:
+
+```bash
+env -i HOME=$HOME USER=$USER LOGNAME=$USER PATH=/usr/bin:/bin bash -c '
+  export MODULES_CONFLICT_UNLOAD=1 MODULES_REQUIRE_VIA=0 MODULES_PAGER=
+  source /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/core/view/linux-x86_64_v3/gcc-13.5.0/environment-modules-5.7.0/init/bash
+  export MODULEPATH=/cvmfs/hpc.ucdavis.edu/sw/spack-prod/modulefiles/main/Core
+  module load nvhpc openmpi; module list'
+```
+
+Put a scratch directory first in `MODULEPATH` to test a changed module file (render it with
+`scripts/render-module.py <name> --text` and a scratch `config:template_dirs`). Do not pipe
+`module` into another command in a test script: the pipe runs it in a subshell and the loads are lost.
