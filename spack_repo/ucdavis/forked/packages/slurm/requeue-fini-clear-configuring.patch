@@ -1,0 +1,21 @@
+--- a/src/slurmctld/job_mgr.c
++++ b/src/slurmctld/job_mgr.c
+@@ -17459,6 +17459,18 @@
+ 
+ 	info("Requeuing %pJ", job_ptr);
+ 
++	/*
++	 * The job gives up its nodes below, so it cannot be configuring.
++	 * select_nodes() can set JOB_CONFIGURING after gs_job_start() has
++	 * already requeued the job it is starting (gang preemption); left set,
++	 * the job stays PENDING|CONFIGURING with no node_bitmap.
++	 */
++	if (IS_JOB_CONFIGURING(job_ptr)) {
++		error("%s: %pJ requeued with JOB_CONFIGURING set, clearing it",
++		      __func__, job_ptr);
++		job_state_unset_flag(job_ptr, JOB_CONFIGURING);
++	}
++
+ 	/* Clear everything so this appears to be a new job and then restart
+ 	 * it in accounting. */
+ 	job_ptr->start_time = 0;

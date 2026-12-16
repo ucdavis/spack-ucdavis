@@ -1,0 +1,28 @@
+--- a/src/slurmctld/power_save.c
++++ b/src/slurmctld/power_save.c
+@@ -647,6 +647,12 @@
+ 			list_delete_item(resume_job_iter);
+ 			continue;
+ 		}
++		if (!job_ptr->node_bitmap) {
++			log_flag(POWER, "%pJ needed resuming but has no node_bitmap",
++				 job_ptr);
++			list_delete_item(resume_job_iter);
++			continue;
++		}
+ 		if (!bit_overlap_any(job_ptr->node_bitmap,
+ 		                     power_down_node_bitmap)) {
+ 			log_flag(POWER, "%pJ needed resuming but nodes aren't power_save anymore",
+@@ -1675,6 +1681,12 @@
+ {
+ 	job_record_t *job_ptr = (job_record_t *)object;
+ 
++	if (IS_JOB_CONFIGURING(job_ptr) && !job_ptr->node_bitmap) {
++		error("%s: %pJ is CONFIGURING but lacks a node_bitmap, not adding it to the resume list",
++		      __func__, job_ptr);
++		return SLURM_SUCCESS;
++	}
++
+ 	if (IS_JOB_CONFIGURING(job_ptr) &&
+ 	    bit_overlap_any(job_ptr->node_bitmap,
+ 			    power_down_node_bitmap)) {

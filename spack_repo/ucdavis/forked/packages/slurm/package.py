@@ -4,7 +4,7 @@
 
 # UC Davis fork of builtin @ v2026.10.0: adds the lua variant (--with-lua) and versions
 # deployed on our clusters that builtin lacks (26-11-0-1, 26-05-6-1, 26-05-4-1, 25-11-1-1,
-# 25-11-0-1, 25-05-0-1, 24-05-5-1).
+# 25-11-0-1, 25-05-0-1, 24-05-5-1), and two slurmctld patches for 26-11 (see the patch lines).
 
 
 import re
@@ -99,6 +99,23 @@ class Slurm(AutotoolsPackage):
     # TODO: add support for checkpoint/restart (BLCR)
 
     variant("lua", default=False, description="Enable Lua support")
+
+    # hive, 2026-12-16: slurmctld segfaulted in its "powersave" thread on every start
+    # (_bit_overlap_internal(b1=NULL) from _build_resume_job_list, power_save.c:1679). A job
+    # was left PENDING with JOB_CONFIGURING set and no node_bitmap, and the startup scan of
+    # the job list passes that bitmap to bit_overlap_any() unchecked. The first patch adds
+    # the NULL checks (both bit_overlap_any() calls on a job's node_bitmap in power_save.c).
+    # The second clears JOB_CONFIGURING in batch_requeue_fini(), where the bitmap is freed.
+    # New in 26.11: with PrologFlags=Alloc (hive has Alloc,Contain,X11) launch_prolog() sets
+    # JOB_CONFIGURING; 26.05 set only the WAIT_PROLOG reason. select_nodes() calls it after
+    # gs_job_start(), which under PreemptMode=...,GANG can already have requeued the job
+    # being started, and batch_requeue_fini() does not clear the flag. Without the patch
+    # such a job never leaves PENDING|CONFIGURING and logs "pick_batch_host: ... lacks a
+    # node_bitmap" every 30 s (never seen on hive before 26.11.0).
+    # Both functions are unchanged in 26.11.1 and both patches apply there. Drop each one
+    # when upstream has the fix (the patch then stops applying).
+    patch("power-save-null-node-bitmap.patch", when="@26-11")
+    patch("requeue-fini-clear-configuring.patch", when="@26-11")
 
     depends_on("c", type="build")  # generated
 
