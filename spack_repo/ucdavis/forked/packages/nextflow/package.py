@@ -322,6 +322,20 @@ class Nextflow(Package):
     depends_on("java@11:", type="run", when="platform=darwin")
     depends_on("java@8:", type="run")
 
+    # Newest Java each release accepts. The launcher exits with "Cannot find Java or
+    # it's a wrong version" for anything newer. Read from the version_check regex in
+    # https://github.com/nextflow-io/nextflow/blob/v<version>/nextflow for every stable
+    # tag from 22.04.0 to 26.10.8. Versions above 26.10 are unchecked, so unbounded.
+    depends_on("java@:26", type="run", when="@26.04:26.10")
+    depends_on("java@:25", type="run", when="@25.10")
+    depends_on("java@:24", type="run", when="@25.04")
+    depends_on("java@:23", type="run", when="@24.10")
+    depends_on("java@:22", type="run", when="@24.04.2:24.04")
+    depends_on("java@:21", type="run", when="@23.10:24.04.1")
+    depends_on("java@:20", type="run", when="@23.04.1:23.04")
+    depends_on("java@:19", type="run", when="@23.04.0")
+    depends_on("java@:18", type="run", when="@:22")
+
     def url_for_version(self, version):
         ver = str(version).replace("-standalone", "")
         uri = f"https://github.com/nextflow-io/nextflow/releases/download/v{ver}"
