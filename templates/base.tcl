@@ -30,14 +30,26 @@ if { [module-info mode load] && [info exists env(deprecate_on)] } {
 
 {% block footer %}
 
-# Look the address up on a real load only: every other evaluation (spider and
-# other scans, whatis, display, unload) would launch grep once per modulefile.
+# USER_EMAIL is the "mail" attribute of the user's LDAP entry. Accounts come from
+# sssd/LDAP, so /etc/passwd and the GECOS field no longer hold the address. The DN has
+# no cluster component: this lookup is the same on every cluster.
+#
+# The lookup runs on a real load only, and only if the environment has no address yet.
+# Every other evaluation (spider and other scans, whatis, display, unload) would start
+# ldapsearch once per modulefile, and a load with many dependencies would start it once
+# per dependency. A batch job gets the value from the shell that submitted it.
+# A failed lookup (no entry, no ldapsearch, no answer in 2 s) gives an empty value.
 set user_email ""
 if [module-info mode load] {
-    try {
-        set user_email [exec -ignorestderr /usr/bin/grep --color=never -Po "^$env(USER):.*\<\\K.*?(?=\>)" /etc/passwd]
-    } on error {e} {
-        set user_email ""
+    if { [info exists env(USER_EMAIL)] && $env(USER_EMAIL) ne "" } {
+        set user_email $env(USER_EMAIL)
+    } elseif [info exists env(USER)] {
+        catch {
+            regexp -line {^mail: (\S+)$} [exec /usr/bin/ldapsearch -x -LLL \
+                -o nettimeout=2 -l 2 -s base \
+                -b "uid=$env(USER),ou=users,dc=hpc,dc=ucdavis,dc=edu" mail 2>/dev/null] \
+                -> user_email
+        }
     }
 }
 setenv USER_EMAIL $user_email
