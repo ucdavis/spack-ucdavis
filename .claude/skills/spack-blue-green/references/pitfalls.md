@@ -218,3 +218,23 @@ the module, so that MPI programs that never load the ucx module get them too.
   ... initialization error` on every node without a GPU. `^cuda` does not stop it (gda links
   `libuct_cuda`), and only one leading `^` negates the list (`^cuda,gda`, not `^cuda,^gda`). Not
   checked on a GPU node.
+
+## Slurm in `env/core` is what hive runs (2026-12-16)
+
+hive's slurmctld loads `libslurmfull.so` from
+`spack-blue/env/core/view/linux-x86_64_v3/gcc-13.5.0/slurm-26-11-0-1` (path taken from an
+`addr2line` run on the controller during the 2026-12-16 crash loop). The core view is hardlinked
+and projects by name and version, so reinstalling the slurm root with a new hash replaces that
+directory in place. Treat `install`, `concretize` and `env view regenerate` on core as a change to
+the cluster's Slurm, not only to the software tree: running daemons keep the old files open, a
+restarted one gets the new build, and commands started while the view is being relinked may not
+find their files (not measured).
+
+Checked the same day with scratch solves (nothing live changed):
+
+- A single-spec solve of slurm with `-e env/core` picks `hwloc@2.13.0` and a new pmix, because it
+  does not see the environment's `hwloc @2.11.1` and `pmix @5.0.10` roots. A concretize of a full
+  scratch copy (view off, slurm root swapped for the scratch recipe) keeps every dependency hash
+  and changes the slurm node only. Use the full copy to judge a slurm change.
+- Nothing in core's lockfile depends on the slurm node (openmpi `schedulers=slurm` has no slurm
+  edge), and main's external entry for slurm names the view path and no hash.
