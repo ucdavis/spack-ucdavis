@@ -84,8 +84,6 @@ spack:
           prefer:
           - '%gcc_default'
 
-
-
   packages:
     vasp:
       permissions:
@@ -161,6 +159,7 @@ spack:
         hide_implicits: true
         defaults:
         - cuda @13.0.2
+        - gcc@13
         - '%gcc@13'
         exclude:
         - mariadb
