@@ -184,6 +184,17 @@ spack:
               RELION_TORCH_HOME: /share/databases/relion/torch
               RELION_MOTIONCOR2_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/main/view/linux-x86_64_v3/nobuild/motioncor2-1.6.4/bin/MotionCor2
               RELION_GCTF_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/spack-prod/env/main/view/linux-x86_64_v3/nobuild/gctf-1.06/bin/Gctf-v1.06_sm_30_cu8.0_x86_64
+        # RELION 4 and older only. RELION 5 does not read these two: it runs Topaz and the
+        # class ranker through its relion_python_* wrappers (conda_python= in cryoem.yaml).
+        # Both are given by path into one conda environment. bin/wrappers/topaz, which
+        # franklin used, loads conda/topaz in a login shell, and conda/base conflicts with a
+        # loaded gcc module. topaz-0.2.5 is the Topaz release that the relion-5.1 environment
+        # also has, and its torch is a CUDA build (the torch in topaz-0.3.16 is CPU only).
+        relion @:4:
+          environment:
+            set:
+              RELION_TOPAZ_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/conda/environments/topaz-0.2.5/bin/topaz
+              RELION_PYTHON_EXECUTABLE: /cvmfs/hpc.ucdavis.edu/sw/conda/environments/topaz-0.2.5/bin/python
         perl:
           template: perl.tcl
         # The view holds roots only, so the PERL5LIB that Spack derives (the perl directory
