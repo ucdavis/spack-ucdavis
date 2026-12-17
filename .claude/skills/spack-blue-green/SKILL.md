@@ -30,6 +30,13 @@ them factual: say what you observed, and mark guesses as guesses.
   trees, the lockfiles, pushing `v1-migrate`, and updating the deployed recipe clone (`spack repo update ucdavis`). Recipe edits in the
   worktree are not live until deployed, so they are fine to make and leave uncommitted.
 - Commit or push only when asked.
+- Never write a hash in our YAML: no `/abc1234` root, no `^/abc1234` or `^name/abc1234` dependency, in
+  any spec list, matrix, `require:`, `prefer:` or externals file. Hashes are ephemeral: they change
+  with a recipe edit, a Spack update or a rebuild, and the file then names nothing or the wrong build.
+  Say what is wanted with names, versions, variants, compilers and `^[virtuals=...]` providers. If a
+  result can only be reached by naming a hash, the cause is somewhere else (for example an external
+  whose identity split, see `references/pitfalls.md`); fix that. Hashes are fine on the command line
+  (`spack -e env/main deconcretize /abc1234`, `build-env /abc1234`).
 - Say exactly how far a check went. "Solves" is not "builds", and a hand build is not a `spack install`.
   Report which of the levels below a change has passed.
 - Fix the cause in the recipe or config. Do not make a failure disappear by moving a root to another

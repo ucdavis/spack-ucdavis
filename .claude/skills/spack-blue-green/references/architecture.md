@@ -93,9 +93,8 @@ Directory environments under `env/` (tracked with `spack env track` since 2026-1
 main uses core, and core uses compilers, through externals (view prefixes), not through hashes.
 
 `env/main/spack.yaml` includes the compilers and core `definitions.yaml` and `externalized.yaml`, then
-`libs.yaml`, `utils.yaml`, `general.yaml`, `perl.yaml`, `cryoem.yaml` (`special.yaml` exists but is
-not included, and the utils and perl groups are commented out as of 2026-12-08). Specs are in
-groups:
+`libs.yaml`, `general.yaml`, `perl.yaml`, `cryoem.yaml`, `special.yaml` (as of 2026-12-17; `utils.yaml`
+is gone). Specs are in groups:
 
 | Group | Contents | Notes |
 |---|---|---|
@@ -104,6 +103,36 @@ groups:
 | `libs` | matrix of `$libs-specs` x `$compilers`, plus `$libs-gcc-specs` with `%gcc_default` | needs compilers, core |
 | `general` | `$general-specs` | needs libs; override `packages:all:prefer: ['%gcc_default']` |
 | `cryoem` | `$cryoem-specs` (relion, ctffind, gctf, motioncor2, ghostscript, unblur) | needs libs; override replaces the provider rules (`require::`, gcc takes FFTW from amdfftw) and prefers `target=x86_64_v3` so only roots that name `target=x86_64_v4` are v4 (added 2026-12-11) |
+| `perl` | `$perl-specs` (perl and the `perl-*` roots) | needs libs; override `unify: true` (one perl, one version of each perl package) and `prefer: ['%gcc_default']` |
+| `special` | `$special-specs` (vasp) | needs libs; no provider rules (`require:: []`); each row names its providers; see below (added 2026-12-17) |
+
+### The `special` group: rows that name their own providers
+
+Put a spec in `special` when its providers are fully or mostly fixed by the row itself and differ from
+the site rules: a licensed or vendor-tuned build that must match a tested toolchain or an earlier
+deployment. VASP with nvhpc is the first one (BLAS and LAPACK from nvhpc, FFTW from fftw, ScaLAPACK
+from MKL, where the site rules give nvhpc openblas and netlib-scalapack).
+
+- The group override holds `packages: all: require:: []`. The empty list switches the site provider
+  rules off for the group. It has to be there: with the rules on, a row that names another provider
+  fails with "Multiple providers are required for the same '<virtual>' virtual". Do not add rules to
+  this override; a group that wants rules of its own is a different group (`cryoem`).
+- Name the provider of every virtual the root uses, on the row:
+  `^[virtuals=mpi] openmpi@4.1.8 %nvhpc ^[virtuals=blas,lapack] nvhpc ^[virtuals=fftw-api] fftw@3.3.10
+  ^[virtuals=scalapack] intel-oneapi-mkl@2024.2.2`. A virtual left off the row is the solver's choice,
+  for the root and for its dependencies, because nothing else steers it here. Read the concretize
+  output for each provider before installing.
+- A dependency that needs another compiler than the root is also named on the row (`^nccl
+  %gcc_default`). The mixing exemption for it goes in the group's `concretizer: compiler_mixing`,
+  since that cannot be written on a spec.
+- Versions and variants of dependencies that matter go on the row too. No hashes (see the ground
+  rules in `SKILL.md`).
+- Do not use the group to get around a site rule for an ordinary package: if several roots need the
+  same different provider, that is a rule change or a group with its own `require::` list.
+- A single-spec test of a `special` row needs the same settings by hand: a `-C` scope whose
+  `packages.yaml` has `all: require:: []`, plus `-c "concretizer:compiler_mixing:[<name>]"`. In an ad
+  hoc spec write `%gcc@13` for `%gcc_default` (`Spec()` in `spack python` rejected the toolchain name:
+  "cannot depend on gcc_default"; in the environment file it works).
 
 Concretizer settings in main: `unify: false`, `reuse: roots: true, from: [external, environment,
 buildcache]`. There is deliberately no `type: local` source; do not propose adding it.
@@ -128,7 +157,8 @@ buildcache]`. There is deliberately no `type: local` source; do not propose addi
 - Per-compiler virtual providers (blas, lapack, mpi ...) are set by `all: require` rules in
   `config/packages.yaml` with `%[when=%blas] blas=X` and `when: '%gcc'`; see `config/provider-rules.md`.
   An explicit `^other-provider` on a spec is unsatisfiable under these rules and needs a spec group with
-  `require::`.
+  `require::`: `cryoem` restates the list with one provider changed, `special` empties it and names
+  the providers on each row (section 5).
 - One `gcc-runtime` per link/run closure: a node built with gcc 7.5 cannot sit next to nodes built with
   another gcc.
 

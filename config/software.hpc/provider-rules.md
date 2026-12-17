@@ -29,6 +29,12 @@ forbids, for example ctffind and relion with gcc and amdfftw. The `cryoem` group
 `env/main/spack.yaml` is the worked example (2026-12-11). The group must then restate each site rule
 that it keeps.
 
+The `special` group in `env/main/spack.yaml` (2026-12-17) is the other form: `require:: []`, no rules
+at all. It is for roots whose providers are fully or mostly fixed by the spec row, such as VASP with
+nvhpc, which follows the toolchain of an earlier deployment. Each row there names the provider of
+every virtual it uses (`^[virtuals=blas,lapack] nvhpc ^[virtuals=scalapack] intel-oneapi-mkl ...`);
+a virtual that the row leaves out is the solver's choice.
+
 Without a block, a dependent built with one of these compilers gets whatever the solver picks
 (`packages: all: providers` names no BLAS or LAPACK provider). On 2026-12-03 that was openblas for
 `plumed %intel_default` and for `py-numpy %c,cxx=llvm@19.1.7`.
