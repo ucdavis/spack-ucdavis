@@ -1,8 +1,8 @@
 # >>> ucdavis site settings >>>
-# Source: spack-ucdavis, spack_repo/ucdavis/forked/packages/ucx/ucx.conf.ucdavis
-# The forked ucx recipe appends this block at install time. For prefixes that are
-# already installed, edit the source file and run bin/ucx-site-conf.sh. Do not edit
-# between the markers here.
+# Source: spack-ucdavis, bin/ucx.conf.ucdavis
+# bin/ucx-site-conf.sh puts this block into installed UCX prefixes; the ucx recipe does
+# not. To change a setting, edit the source file and run the script. Do not edit between
+# the markers here.
 #
 # Keep the section header. Without it these lines join the last stock section
 # ([AMD Turin]) and apply only on that CPU model. A section with no "CPU ..." filter

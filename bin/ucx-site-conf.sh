@@ -3,9 +3,10 @@
 #
 #   ucx-site-conf.sh [--apply] [PREFIX ...]
 #
-# The block is spack_repo/ucdavis/forked/packages/ucx/ucx.conf.ucdavis in this worktree.
-# The forked ucx recipe appends the same block at install time, so this script is only
-# for prefixes that are already installed: run it after you change the block.
+# The block is ucx.conf.ucdavis, next to this script. Run the script after every install
+# of ucx and after you change the block. The ucx recipe does not write the block: a
+# recipe change gives the ucx and MPI externals of env/main new hashes (2026-12-17), so
+# site settings stay out of the recipe.
 #
 # Without --apply it only prints the change. Without PREFIX it uses every ucx-* prefix
 # in the store of the deployment tree that holds this worktree.
@@ -15,7 +16,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-block=$here/../spack_repo/ucdavis/forked/packages/ucx/ucx.conf.ucdavis
+block=$here/ucx.conf.ucdavis
 begin='# >>> ucdavis site settings >>>'
 end='# <<< ucdavis site settings <<<'
 
@@ -25,7 +26,7 @@ if [[ ${1:-} == --apply ]]; then
     shift
 fi
 if [[ ${1:-} == -* ]]; then
-    sed -n '2,15s/^# \{0,1\}//p' "$0"
+    sed -n '2,16s/^# \{0,1\}//p' "$0"
     exit 2
 fi
 

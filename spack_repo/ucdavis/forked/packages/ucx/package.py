@@ -8,12 +8,6 @@
 # with "invalid cast opcode for cast from 'i8' to 'i8'" at every -O level, with or
 # without -g. The patch uses __sync_val_compare_and_swap at both sites (full barrier,
 # same update-x-on-failure semantics). Only rcache.c and cuda_ipc_cache.c include it.
-#
-# Second site change: append_site_ucx_conf appends ucx.conf.ucdavis (next to this file)
-# to <prefix>/etc/ucx/ucx.conf. UCX reads that file in every process, with or without
-# the module loaded, so it is where site-wide UCX settings go. The reason for each
-# setting is in ucx.conf.ucdavis. bin/ucx-site-conf.sh applies a changed block to
-# prefixes that are already installed.
 import re
 import shutil
 
@@ -420,12 +414,3 @@ class Ucx(AutotoolsPackage, CudaPackage):
     def install_gtest(self):
         if self.spec.satisfies("+gtest"):
             install_tree("test", self.spec.prefix.test)
-
-    @run_after("install")
-    def append_site_ucx_conf(self):
-        # ucdavis (see header). Releases without a stock ucx.conf get a file that holds
-        # only the site block.
-        mkdirp(self.prefix.etc.ucx)
-        with open(join_path(self.package_dir, "ucx.conf.ucdavis")) as block:
-            with open(join_path(self.prefix.etc.ucx, "ucx.conf"), "a") as conf:
-                conf.write("\n" + block.read())

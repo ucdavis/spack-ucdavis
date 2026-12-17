@@ -206,9 +206,10 @@ UCX 1.22 reads `<prefix>/etc/ucx/ucx.conf` in every process (then `$HOME/ucx.con
 `$UCX_CONFIG_DIR/ucx.conf`, `./ucx.conf`; checked with strace). Site-wide UCX settings go there, not in
 the module, so that MPI programs that never load the ucx module get them too.
 
-- The source is `spack_repo/ucdavis/forked/packages/ucx/ucx.conf.ucdavis`. The forked recipe appends it
-  at install (`append_site_ucx_conf`); `bin/ucx-site-conf.sh` (dry run without `--apply`) puts a changed
-  block into the installed prefixes. Both give the same bytes.
+- The source is `bin/ucx.conf.ucdavis`. `bin/ucx-site-conf.sh` (dry run without `--apply`) puts the
+  block into the installed prefixes; run it after every ucx install and after a change to the block.
+  The recipe does not write the block (it did from 2026-12-14 to 2026-12-17; see "A recipe edit
+  splits the identity of an external" below for why that was rolled back).
 - A setting appended after the stock file without a section header does nothing: it joins the last
   stock section (`[AMD Turin]`), which has a CPU filter. The block has its own `[UC Davis HPCCF]`
   section. Verified with `ucx_info -c` on the build host (EPYC 7302P).
@@ -238,3 +239,23 @@ Checked the same day with scratch solves (nothing live changed):
   and changes the slurm node only. Use the full copy to judge a slurm change.
 - Nothing in core's lockfile depends on the slurm node (openmpi `schedulers=slurm` has no slurm
   edge), and main's external entry for slurm names the view path and no hash.
+
+## A recipe edit splits the identity of an external (2026-12-17)
+
+An external's hash includes the `package_hash` of its recipe. After the ucx recipe gained an
+install hook on 2026-12-14 (`0a7d113d`), a new solve gave the nvhpc ucx external the hash `3d5njny`;
+the lockfile holds the same prefix as `m6tle5j` (the node dicts differ in `package_hash` only). The
+openmpi external above it changed too (`a2t5tur` to `rqdbdy4`). The solver does not reuse the
+lockfile's external node: it takes the fresh one from `externalized.yaml`.
+
+- Effect: a new MPI root gets its module under `modulefiles/main/openmpi/<version>-<new hash>/...`,
+  and the existing openmpi module opens the old directory, so users cannot see it. Seen with
+  `vasp` in a full scratch concretize; found by rendering the module (level 3) and comparing the
+  target path with the `prepend-path MODULEPATH` line of the openmpi module.
+- Fix: the hook was removed from the recipe, which is again the `bf6ea86d` text. With that text in a
+  scratch copy of the repo (`repos:ucdavis` and `repos:hpccf` overrides), a solve of
+  `fftw +mpi %nvhpc ^openmpi@4.1.8` gives `a2t5tur` and `m6tle5j` again.
+- Rule: do not change the recipe of a package that env/main takes as an external unless the build
+  must change. Site files that can be written after install go in a post-install script.
+- Do not pin a root to the old external by `/hash` in an environment file: hashes are ephemeral.
+- Not checked: which other externalized recipes changed after their lockfile entry was written.
