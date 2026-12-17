@@ -8,6 +8,7 @@ spack:
   - general.yaml
   - perl.yaml
   - cryoem.yaml
+  - special.yaml
   - ../common/packages.gcc-libs.yaml
   specs:
   
@@ -83,6 +84,23 @@ spack:
         all:
           prefer:
           - '%gcc_default'
+
+  # Licensed builds. This group has no provider rules: every spec names the provider of
+  # each virtual it uses (mpi, blas, lapack, fftw-api, scalapack).
+  - group: special
+    needs: [libs]
+    specs:
+    - $special-specs
+    override:
+      concretizer:
+        # NCCL supports gcc only; VASP reaches it through its C interface.
+        compiler_mixing:
+        - nccl
+      packages:
+        all:
+          # Empty on purpose: 'require::' switches the site provider rules
+          # (config/packages.yaml) off for this group.
+          require:: []
 
   packages:
     vasp:

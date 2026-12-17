@@ -1,3 +1,7 @@
 definitions:
+  # The special group has no provider rules (see spack.yaml): name the provider of every
+  # virtual a spec uses.
   - special-specs:
-    - vasp @6.5.1 +shmem +cuda +openmp +hdf5 +vtst %nvhpc ^[virtuals=mpi] openmpi@4.1.8 %nvhpc ^[virtuals=scalapack] intel-oneapi-mkl
+    # Providers and versions follow the vasp 6.5.1 build in the spack 0.23 tree where blue
+    # has them.
+    - vasp @6.5.1 +shmem +cuda +openmp +hdf5 +vtst %nvhpc ^[virtuals=mpi] openmpi@4.1.8 %nvhpc ^[virtuals=blas,lapack] nvhpc ^[virtuals=fftw-api] fftw@3.3.10 ^[virtuals=scalapack] intel-oneapi-mkl@2024.2.2 ^nccl %gcc_default
