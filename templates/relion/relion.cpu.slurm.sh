@@ -1,4 +1,4 @@
-#!/bin/bash -l
+#!/bin/bash
 #
 # RELION job script for Slurm: CPU builds.
 # RELION fills in the fields in capitals from the "Running" tab. The extra fields
