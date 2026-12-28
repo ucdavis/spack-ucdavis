@@ -267,7 +267,7 @@
       # hypre is left on the CPU: with ^hypre+cuda, hypre 3 needs Umpire and the trilinos recipe
       # does not pass Umpire's include path, so the Ifpack2 hypre check fails at configure.
       - trilinos @17.2.1 +cuda cuda_arch=75 +kokkos +uvm +hdf5 +hypre +mpi +shared ^kokkos-kernels+cuda
-      - trimgalore @0.6.10
+      - trimgalore @2.7.0
       - trimmomatic @0.39
       - trinity @2.15.1.FULL ^jellyfish@2.3.0
       - usearch @11.0.667
