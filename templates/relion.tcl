@@ -27,9 +27,9 @@ setenv RELION_SCRATCH_DIR "/tmp/"
 setenv RELION_QSUB_TEMPLATE "{{ job_dir }}/relion.{{ "gpu" if gpu else "cpu" }}.slurm.sh"
 {% if spec.satisfies("target=x86_64_v4") %}
 # AVX-512 build: keep its jobs off nodes that cannot run it.
-setenv RELION_QSUB_COMMAND "sbatch --constraint='zen4|zen5|icelake|skylake'"
+setenv RELION_QSUB_COMMAND "{{ job_dir }}/relion.sbatch.sh --constraint='zen4|zen5|icelake|skylake'"
 {% else %}
-setenv RELION_QSUB_COMMAND "sbatch"
+setenv RELION_QSUB_COMMAND "{{ job_dir }}/relion.sbatch.sh"
 {% endif %}
 
 setenv RELION_QSUB_EXTRA_COUNT "{{ 5 if gpu else 4 }}"
