@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
 # UC Davis fork of builtin @ v2026.10.0: adds the lua variant (--with-lua) and versions
-# deployed on our clusters that builtin lacks (26-11-0-1, 26-05-6-1, 26-05-4-1, 25-11-1-1,
-# 25-11-0-1, 25-05-0-1, 24-05-5-1), and two slurmctld patches for 26-11 (see the patch lines).
+# deployed on our clusters that builtin lacks (26-11-2-1, 26-11-0-1, 26-05-6-1, 26-05-4-1,
+# 25-11-1-1, 25-11-0-1, 25-05-0-1, 24-05-5-1), and two slurmctld patches for 26-11 (see the
+# patch lines).
 
 
 import re
@@ -35,6 +36,7 @@ class Slurm(AutotoolsPackage):
 
     license("GPL-2.0-or-later")
 
+    version("26-11-2-1", sha256="d52fb763754de9353c58d988b88cb4e365f2021a5b9400138b072812eec0f9bd")
     version("26-11-0-1", sha256="9911aa494aca476d0d7c3b24fca6f5190ee0d2f086f54607c7aaf0e47e73362c")
     version("26-05-6-1", sha256="a36aa250f506989bb13abec1279026f16af3a423d376453790df4ca7efc42bee")
     version("26-05-4-1", sha256="0e522d39324b7b7da5e8096c678c4af00500ca4c3fe2e6da7e4f8d01f7082ec7")
@@ -112,8 +114,9 @@ class Slurm(AutotoolsPackage):
     # being started, and batch_requeue_fini() does not clear the flag. Without the patch
     # such a job never leaves PENDING|CONFIGURING and logs "pick_batch_host: ... lacks a
     # node_bitmap" every 30 s (never seen on hive before 26.11.0).
-    # Both functions are unchanged in 26.11.1 and both patches apply there. Drop each one
-    # when upstream has the fix (the patch then stops applying).
+    # Both functions are unchanged in 26.11.1 and 26.11.2 (checked 2026-12-30) and both
+    # patches apply there; the job_mgr.c hunk lands at +70 in 26.11.2. Drop each one when
+    # upstream has the fix (the patch then stops applying).
     patch("power-save-null-node-bitmap.patch", when="@26-11")
     patch("requeue-fini-clear-configuring.patch", when="@26-11")
 
